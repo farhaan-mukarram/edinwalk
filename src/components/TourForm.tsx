@@ -181,7 +181,7 @@ export const TourForm: React.FC<TourFormProps> = ({ onGenerate }) => {
         </label>
         <select
           value={prefs.pace}
-          onChange={(e) => setPrefs({ ...prefs, pace: e.target.value as any })}
+          onChange={(e) => setPrefs({ ...prefs, pace: e.target.value as TourPreferences['pace'] })}
           className="w-full p-3 rounded-lg border border-stone-300 focus:ring-2 focus:ring-royal-blue focus:border-transparent outline-none transition-all font-serif text-lg bg-stone/20 cursor-pointer"
         >
           <option value="relaxed">☕ Relaxed</option>

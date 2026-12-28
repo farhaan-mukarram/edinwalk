@@ -21,6 +21,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour }) => {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
+      timeZone: 'UTC',
     });
   };
 
@@ -44,28 +45,35 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour }) => {
           </div>
         </div>
 
-        {(tour.chosenWeather || tour.chosenCrowds) && (
-          <div className="flex items-center justify-between bg-stone-100 p-5 rounded-xl border border-royal-blue/10 shadow-sm">
-            {tour.chosenWeather && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-4 bg-stone-100 p-5 rounded-xl border border-royal-blue/10 shadow-sm">
               <div className="flex items-center gap-3 text-royal-blue">
-                <Cloud size={20} className="text-thistle-purple" />
+                <Cloud size={20} className="text-thistle-purple shrink-0" />
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-royal-blue/50">Current Weather</span>
-                  <span className="font-bold text-sm uppercase tracking-wider">{tour.chosenWeather}</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-royal-blue/50">Forecast</span>
+                  <span className="font-bold text-sm uppercase tracking-wider">{tour.weather.summary}</span>
                 </div>
               </div>
-            )}
-            {tour.chosenCrowds && (
               <div className="flex items-center gap-3 text-royal-blue text-right">
                 <div className="flex flex-col items-end">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-royal-blue/50">Crowd Level</span>
-                  <span className="font-bold text-sm uppercase tracking-wider">{tour.chosenCrowds}</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-royal-blue/50">Crowd Estimate</span>
+                  <span className="font-bold text-sm uppercase tracking-wider">{tour.crowds}</span>
                 </div>
-                <Users size={20} className="text-thistle-purple" />
+                <Users size={20} className="text-thistle-purple shrink-0" />
               </div>
-            )}
           </div>
-        )}
+          <p className="text-xs text-slate-600">
+            Crowds are estimated from the season and weekday, not live data.
+            {tour.weather.available && (
+              <> Weather data by <a href="https://open-meteo.com/" className="underline">Open-Meteo.com</a>.</>
+            )}
+          </p>
+          {!tour.tipsAvailable && (
+            <p role="status" className="text-sm font-medium text-royal-blue bg-gold/10 border border-gold/40 rounded-lg p-3">
+              Tips for each stop are unavailable right now. Your route is not affected.
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="relative">

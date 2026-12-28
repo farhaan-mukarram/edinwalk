@@ -54,7 +54,7 @@ const THEME_MESSAGES: Record<Theme, string[]> = {
 
 const COMMON_MESSAGES = [
   "Calculating walking distances...",
-  "Checking local crowd levels...",
+  "Estimating crowd levels...",
   "Consulting the unpredictable Scottish weather...",
   "Optimizing your time-aware route...",
   "Ensuring your journey fits the schedule..."

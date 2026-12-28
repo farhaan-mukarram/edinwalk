@@ -41,6 +41,7 @@ export interface Tour {
   totalDurationMin: number;
   theme: Theme;
   date: string;
-  chosenWeather?: string;
-  chosenCrowds?: string;
+  weather: { available: boolean; summary: string };
+  crowds: string;
+  tipsAvailable: boolean;
 }

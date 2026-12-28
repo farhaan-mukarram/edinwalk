@@ -5,7 +5,7 @@ import { ItineraryView } from "./components/ItineraryView";
 import { About } from "./components/About";
 import { LoadingScreen } from "./components/LoadingScreen";
 import type { Tour, TourPreferences } from "./types";
-import { generateTourAI } from "./utils/tourGenerator";
+import { generateTour } from "./utils/tourGenerator";
 import { Compass, Info } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -13,19 +13,22 @@ function App() {
   const [view, setView] = React.useState<"form" | "about" | "result">("form");
   const [tour, setTour] = React.useState<Tour | null>(null);
   const [isGenerating, setIsGenerating] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const [lastPrefs, setLastPrefs] = React.useState<TourPreferences | null>(null);
 
   const handleGenerate = async (prefs: TourPreferences) => {
     setLastPrefs(prefs);
+    setError(null);
     setIsGenerating(true);
     setView("form"); // Keep form view for loading overlay if needed, or switch to loading
 
     try {
-      const newTour = await generateTourAI(prefs);
+      const newTour = await generateTour(prefs);
       setTour(newTour);
       setView("result");
     } catch (error) {
       console.error("Failed to generate tour:", error);
+      setError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
     } finally {
       setIsGenerating(false);
     }
@@ -105,11 +108,17 @@ function App() {
                 )}
               </div>
 
+              {error && (
+                <p role="alert" className="bg-red-50 text-red-800 border border-red-200 rounded-xl p-4 text-center font-medium">
+                  {error}
+                </p>
+              )}
+
               <div className="bg-white p-6 rounded-xl border border-royal-blue/10 shadow-sm flex gap-4 items-start max-w-2xl mx-auto">
                 <Info className="text-thistle-purple shrink-0 mt-1" size={24} />
                 <p className="text-royal-blue/80 italic leading-relaxed font-serif text-lg">
-                  Our AI considers current events, historical significance, and
-                  local secrets to build your unique itinerary.
+                  We plan your route around your theme, time and pace, then AI adds
+                  tips for each stop using the forecast for your date.
                 </p>
               </div>
             </motion.div>
