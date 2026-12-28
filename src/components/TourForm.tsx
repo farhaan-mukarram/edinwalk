@@ -148,6 +148,7 @@ export const TourForm: React.FC<TourFormProps> = ({ onGenerate }) => {
           </label>
           <input
             type="date"
+            required
             min={tomorrowStr}
             value={prefs.date}
             onChange={(e) => setPrefs({ ...prefs, date: e.target.value })}

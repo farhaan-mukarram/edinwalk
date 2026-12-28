@@ -70,7 +70,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour }) => {
           </p>
           {!tour.tipsAvailable && (
             <p role="status" className="text-sm font-medium text-royal-blue bg-gold/10 border border-gold/40 rounded-lg p-3">
-              Tips for each stop are unavailable right now. Your route is not affected.
+              AI tips aren't available for this tour. Your route is not affected.
             </p>
           )}
         </div>

@@ -28,7 +28,7 @@ function App() {
       setView("result");
     } catch (error) {
       console.error("Failed to generate tour:", error);
-      setError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      setError("We couldn't create your tour. Please try again.");
     } finally {
       setIsGenerating(false);
     }
@@ -117,8 +117,8 @@ function App() {
               <div className="bg-white p-6 rounded-xl border border-royal-blue/10 shadow-sm flex gap-4 items-start max-w-2xl mx-auto">
                 <Info className="text-thistle-purple shrink-0 mt-1" size={24} />
                 <p className="text-royal-blue/80 italic leading-relaxed font-serif text-lg">
-                  We plan your route around your theme, time and pace, then AI adds
-                  tips for each stop using the forecast for your date.
+                  We plan your route around your theme, time and pace, and check
+                  the weather forecast for your date.
                 </p>
               </div>
             </motion.div>

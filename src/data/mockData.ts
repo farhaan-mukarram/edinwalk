@@ -1,4 +1,4 @@
-import type { Location, ThemeDetail } from '../types/index.js';
+import type { Location, ThemeDetail } from '../types';
 
 export const THEMES: ThemeDetail[] = [
   { 
