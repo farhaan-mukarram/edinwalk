@@ -17,6 +17,7 @@ L.Icon.Default.mergeOptions({
 });
 
 // Create custom icon using SVG with theme colors
+// z-[201] on the number: Leaflet's CSS gives map SVGs z-index 200, which would hide it
 const createCustomIcon = (number: number) => {
   return new L.DivIcon({
     html: `
@@ -25,7 +26,7 @@ const createCustomIcon = (number: number) => {
           <path d="M16 0C7.16344 0 0 7.16344 0 16C0 28 16 42 16 42C16 42 32 28 32 16C32 7.16344 24.8366 0 16 0Z" fill="#1b365d"/>
           <circle cx="16" cy="16" r="12" fill="white"/>
         </svg>
-        <span class="absolute top-[8px] left-0 right-0 text-center font-serif font-black text-xs text-[#1b365d]">${number}</span>
+        <span class="absolute z-[201] top-[8px] left-0 right-0 text-center font-serif font-black text-xs text-[#1b365d]">${number}</span>
       </div>
     `,
     className: '',
@@ -65,7 +66,7 @@ export const TourMap: React.FC<TourMapProps> = ({ tour }) => {
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {tour.itinerary.map((item, index) => (
           <Marker 
