@@ -4,8 +4,15 @@ export interface ThemeDetail {
   id: Theme;
   label: string;
   description: string;
-  /** Location id the walk starts from unless the visitor picks another */
-  start: string;
+}
+
+/** Dates are MM-DD and may wrap over New Year. Days are 0 (Sunday) to 6. */
+export interface OpeningHours {
+  open: string;
+  close: string;
+  days?: number[];
+  from?: string;
+  to?: string;
 }
 
 export interface Location {
@@ -16,7 +23,18 @@ export interface Location {
   description: string;
   themes: Theme[];
   indoor?: boolean;
-  /** Set for places with opening hours, so visitors can check them */
+  /** Typical visit at a moderate pace: our estimate */
+  visitMin: number;
+  /** English Wikipedia page views, December 2025 to November 2026 */
+  views: number;
+  /** The first entry that matches the date applies. Left out for open-air places. */
+  hours?: OpeningHours[];
+  /** Yearly closures as [first, last] MM-DD */
+  closed?: [string, string][];
+  /** Up a hill: a walk can't begin here, and it needs daylight, including to get back down */
+  hill?: boolean;
+  /** A tour of fixed length, whatever the visitor's pace */
+  guided?: boolean;
   website?: string;
 }
 
@@ -26,27 +44,41 @@ export interface TourPreferences {
   durationHours: number;
   pace: 'relaxed' | 'moderate' | 'brisk';
   date: string;
+  /** Edinburgh local time, HH:MM */
+  startTime: string;
+  /** Exact stops from a shared link */
+  stops?: string[];
 }
 
 export interface Weather {
   available: boolean;
   summary: string;
   wet?: boolean;
-  /** Edinburgh local time, HH:MM */
-  sunset?: string;
 }
 
 export interface ItineraryItem {
   location: Location;
-  estimatedTimeMin: number;
+  /** HH:MM */
+  arrival: string;
+  visitMin: number;
+  /** From the previous stop, or from the chosen starting point */
+  walkMin: number;
+  /** Time spent waiting for it to open, or for daylight on a hill */
+  waitMin: number;
   weatherAdvice?: string;
   crowdAdvice?: string;
 }
 
 export interface Tour {
   itinerary: ItineraryItem[];
+  /** Set when the walk sets off from somewhere that isn't its first stop */
+  origin?: Location;
+  /** Set when the last stop is up a hill. Included in the end time and distance. */
+  walkBack?: { to: string; min: number };
+  /** True if a shared link's stops no longer fit, so these are different ones */
+  replanned: boolean;
+  end: string;
   totalDistanceKm: number;
-  totalDurationMin: number;
   theme: Theme;
   date: string;
   weather: Weather;

@@ -1,0 +1,36 @@
+import type { Location } from "../types";
+import { daylight } from "./daylight";
+import { toMinutes } from "./time";
+
+const within = (day: string, from: string, to: string) =>
+  from <= to ? day >= from && day <= to : day >= from || day <= to;
+
+// Festive hours vary each year, so assume the worst rather than send someone to a locked door.
+const SHUT = ["12-25", "12-26", "01-01"];
+// Least time to get back down a hill before dark
+export const DESCENT_MIN = 45;
+const EARLY_CLOSE = ["12-24", "12-31"];
+
+/**
+ * When a place can be visited on a date, in minutes since midnight. Null when closed.
+ * Hills need daylight, including `walkBackMin` to get down.
+ */
+export const openOn = (place: Location, date: string, walkBackMin = 0) => {
+  if (place.hill) {
+    const { sunrise, sunset } = daylight(date);
+    return { from: sunrise, to: sunset - Math.max(DESCENT_MIN, walkBackMin) };
+  }
+  if (!place.hours) return { from: 0, to: 24 * 60 };
+  const day = date.slice(5);
+  if (SHUT.includes(day) || place.closed?.some(([from, to]) => within(day, from, to))) return null;
+  const weekday = new Date(date).getUTCDay();
+  const hours = place.hours.find(
+    (h) => (!h.days || h.days.includes(weekday)) && (!h.from || !h.to || within(day, h.from, h.to)),
+  );
+  if (!hours) return null;
+  const close = toMinutes(hours.close);
+  return {
+    from: toMinutes(hours.open),
+    to: EARLY_CLOSE.includes(day) ? Math.min(close, 15 * 60) : close,
+  };
+};

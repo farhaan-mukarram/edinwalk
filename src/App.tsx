@@ -8,8 +8,8 @@ import { WalkOptions, type Options } from "./components/WalkOptions";
 import { THEMES } from "./data/mockData";
 import type { Theme, Tour, Weather } from "./types";
 import { getWeather } from "./utils/conditions";
-import { formatDate, formatDuration } from "./utils/format";
-import { defaultDate, pickTheme, today } from "./utils/pickTheme";
+import { formatDate } from "./utils/format";
+import { defaultStart, explainPick, hasPassed, pickTheme, today } from "./utils/pickTheme";
 import { fromQuery, toQuery } from "./utils/share";
 import { addTips, buildTour } from "./utils/tourGenerator";
 import { Button } from "@/components/ui/button";
@@ -17,13 +17,18 @@ import { Button } from "@/components/ui/button";
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 function App() {
-  const [shared] = React.useState(() => fromQuery(window.location.search, today()));
+  const [shared] = React.useState(() => fromQuery(window.location.search));
   const [view, setView] = React.useState<"pick" | "walk" | "about">(shared ? "walk" : "pick");
   const [options, setOptions] = React.useState<Options>(() => ({
     durationHours: shared?.durationHours ?? 2,
     pace: shared?.pace ?? "moderate",
-    date: shared?.date ?? defaultDate(),
-    startPoint: shared?.startPoint,
+    ...defaultStart(),
+    ...(shared && {
+      date: shared.date,
+      startTime: shared.startTime,
+      startPoint: shared.startPoint,
+      stops: shared.stops,
+    }),
   }));
   const [forecast, setForecast] = React.useState<{ date: string; weather: Weather } | null>(null);
   const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? null); // null means our pick
@@ -45,8 +50,8 @@ function App() {
     if (!forecast) return null;
     // After a date change, keep the current walk on screen until the new forecast arrives
     const { date, weather } = forecast;
-    const pick = pickTheme(weather, date, options.durationHours);
-    const preferences = { ...options, date, theme: chosen ?? pick.theme };
+    const pick = pickTheme(weather, date, options.startTime, options.durationHours);
+    const preferences = { ...options, date, theme: chosen ?? pick };
     return {
       preferences,
       pick,
@@ -55,27 +60,34 @@ function App() {
     };
   }, [forecast, options, chosen]);
 
+  const empty = plan?.tour.itinerary.length === 0;
+  // A shared walk with nothing left to show opens on the form instead, which then stays put
+  if (view === "walk" && empty) setView("pick");
+
   const planTips = tips && tips.for === plan?.tour ? tips : null;
   const tour = planTips?.result ?? plan?.tour;
 
   // Tips cost money, so fetch them only once a walk is started or opened from a link
   React.useEffect(() => {
-    if (view !== "walk" || !plan || tipsRequested.current === plan.tour) return;
+    if (view !== "walk" || !plan || empty || tipsRequested.current === plan.tour) return;
     tipsRequested.current = plan.tour;
     addTips(plan.tour, plan.preferences).then((result) => {
       if (tipsRequested.current === plan.tour) setTips({ for: plan.tour, result });
     });
-  }, [view, plan]);
+  }, [view, plan, empty]);
 
-  // A started walk lives in the address, so it can be shared, bookmarked and refreshed
+  // A started walk lives in the address, so it can be shared, bookmarked and refreshed.
+  // So do choices that give no walk, so a refresh doesn't lose them.
   React.useEffect(() => {
     if (view === "walk" && !plan) return;
     window.history.replaceState(
       null,
       "",
-      view === "walk" && plan ? toQuery(plan.preferences) : window.location.pathname,
+      plan && (view === "walk" || empty)
+        ? toQuery({ ...plan.preferences, stops: plan.tour.itinerary.map((i) => i.location.id) })
+        : window.location.pathname,
     );
-  }, [view, plan]);
+  }, [view, plan, empty]);
 
   const day =
     forecast?.date !== date ? "Checking the forecast…" : date === today() ? "Today" : formatDate(date);
@@ -105,7 +117,7 @@ function App() {
       ) : (
         <main className="grid flex-1 lg:grid-cols-[minmax(26rem,5fr)_7fr]">
           <div className="h-[34svh] lg:sticky lg:top-16 lg:order-last lg:h-[calc(100svh-4rem)]">
-            <TourMap stops={tour?.itinerary ?? []} />
+            <TourMap stops={tour?.itinerary ?? []} origin={tour?.origin} />
           </div>
 
           <div className="px-5 py-8 sm:px-8 lg:px-10 lg:py-12">
@@ -125,57 +137,87 @@ function App() {
                       {plan.theme.label}
                     </h1>
                     <p className="text-xl leading-snug">
-                      {plan.theme.id === plan.pick.theme ? plan.pick.reason : plan.theme.description}
+                      {plan.theme.id === plan.pick ? explainPick(plan.tour) : plan.theme.description}
                     </p>
                   </div>
 
-                  {view === "pick" && (
-                    <ul className="grid grid-cols-3 gap-x-2 gap-y-3" aria-label="Stops on this walk">
-                      {tour.itinerary.map(({ location }) => (
-                        <li key={location.id} className="text-sm leading-tight font-semibold">
-                          <Photo id={location.id} className="mb-1.5" />
-                          {location.name}
-                        </li>
-                      ))}
-                    </ul>
+                  {tour.replanned && !empty && (
+                    <p role="status" className="border-l-4 border-primary pl-3">
+                      The shared stops no longer all fit, so this walk has different ones. Check
+                      with whoever sent it before you meet.
+                    </p>
+                  )}
+                  {hasPassed(date, options.startTime) && !empty && (
+                    <p className="border-l-4 border-primary pl-3">
+                      This walk was due to start at {options.startTime}. If you haven't set off,
+                      change the start time.
+                    </p>
                   )}
 
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
-                    <dt className="text-muted-foreground">Walk</dt>
-                    <dd>
-                      {tour.itinerary.length} stops, about {formatDuration(tour.totalDurationMin)}, at
-                      least {tour.totalDistanceKm} km
-                    </dd>
-                    <dt className="text-muted-foreground">Start</dt>
-                    <dd>{tour.itinerary[0].location.name}</dd>
-                    <dt className="text-muted-foreground">Weather</dt>
-                    <dd>{tour.weather.summary}</dd>
-                    <dt className="text-muted-foreground">Crowds</dt>
-                    <dd>{tour.crowds} (our estimate)</dd>
-                  </dl>
-
-                  {view === "walk" ? (
-                    <>
-                      <ShareButton title={`${plan.theme.label} walk in Edinburgh`} />
-                      <ItineraryView
-                        tour={tour}
-                        tipsLoading={planTips === null}
-                      />
-                      <Button variant="outline" onClick={() => setView("pick")}>
-                        Change this walk
-                      </Button>
-                    </>
+                  {empty ? (
+                    <p role="alert" className="text-lg font-semibold">
+                      Nothing on this walk fits that time. Allow longer, start earlier or pick
+                      another theme.
+                    </p>
                   ) : (
-                    <Button size="lg" onClick={() => setView("walk")}>Start this walk</Button>
+                    <>
+                      {view === "pick" && (
+                        <ul className="grid grid-cols-3 gap-x-2 gap-y-3" aria-label="Stops on this walk">
+                          {tour.itinerary.map(({ location }) => (
+                            <li key={location.id} className="text-sm leading-tight font-semibold">
+                              <Photo id={location.id} className="mb-1.5" />
+                              {location.name}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
+                        <dt className="text-muted-foreground">Walk</dt>
+                        <dd>
+                          {tour.itinerary.length} {tour.itinerary.length === 1 ? "stop" : "stops"} and{" "}
+                          {tour.totalDistanceKm} km on foot
+                        </dd>
+                        <dt className="text-muted-foreground">Time</dt>
+                        <dd>
+                          {options.startTime} to about {tour.end}
+                          {tour.walkBack && ", including the walk back"}
+                        </dd>
+                        <dt className="text-muted-foreground">Start</dt>
+                        <dd>{(tour.origin ?? tour.itinerary[0].location).name}</dd>
+                        <dt className="text-muted-foreground">Weather</dt>
+                        <dd>{tour.weather.summary}</dd>
+                        <dt className="text-muted-foreground">Crowds</dt>
+                        <dd>{tour.crowds} (our estimate)</dd>
+                      </dl>
+
+                      {view === "walk" ? (
+                        <>
+                          <ShareButton title={`${plan.theme.label} walk in Edinburgh`} />
+                          <ItineraryView
+                            tour={tour}
+                            tipsLoading={planTips === null}
+                          />
+                          <Button variant="outline" onClick={() => setView("pick")}>
+                            Change this walk
+                          </Button>
+                        </>
+                      ) : (
+                        <Button size="lg" onClick={() => setView("walk")}>Start this walk</Button>
+                      )}
+                    </>
                   )}
                 </>
               )}
               {view === "pick" && (
                 <WalkOptions
                   options={options}
-                  onChange={setOptions}
+                  onChange={(next) => setOptions({ ...next, stops: undefined })}
                   theme={plan?.theme.id}
-                  onThemeChange={setChosen}
+                  onThemeChange={(theme) => {
+                    setChosen(theme);
+                    setOptions({ ...options, stops: undefined });
+                  }}
                 />
               )}
             </div>

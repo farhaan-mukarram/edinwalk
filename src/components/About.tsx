@@ -40,14 +40,15 @@ export const About: React.FC = () => (
     <section className="space-y-4">
       <h2 className="text-3xl font-extrabold">What to double-check</h2>
       <ul className="max-w-prose list-disc space-y-2 pl-5">
-        <li>Opening times. The planner doesn't know them yet, so each stop links to its own site.</li>
-        <li>Distances. They're measured in straight lines, so the real walk is longer.</li>
+        <li>Opening times. We checked them in December 2026, some from guides rather than official sites, and they change, so each stop links to its own site.</li>
+        <li>Visit times. They're our estimates, and don't include queues or booked entry slots.</li>
+        <li>Walking times. They follow real paths but don't allow for hills.</li>
         <li>Crowds. They're estimated from the season and weekday, not live data.</li>
         <li>Wind and paths on the hills. The planner doesn't check either.</li>
       </ul>
       <p className="max-w-prose text-muted-foreground">
-        Forecasts from <a className="underline" href="https://open-meteo.com/">Open-Meteo</a>. Map and
-        coordinates © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
+        Forecasts from <a className="underline" href="https://open-meteo.com/">Open-Meteo</a>. Map,
+        places and walking routes © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
       </p>
     </section>
 

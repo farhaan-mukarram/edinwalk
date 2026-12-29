@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Theme, TourPreferences } from '../types';
 import { EDINBURGH_LOCATIONS, THEMES } from '../data/mockData';
-import { today } from '../utils/pickTheme';
+import { notPast, today } from '../utils/pickTheme';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -54,6 +54,21 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, the
       </div>
 
       <div className="space-y-2">
+        <Label htmlFor="time" className="text-base">Start time</Label>
+        <input
+          id="time"
+          type="time"
+          required
+          step={900}
+          value={options.startTime}
+          onChange={(e) => {
+            if (e.target.value) onChange({ ...options, startTime: e.target.value });
+          }}
+          className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      </div>
+
+      <div className="space-y-2 sm:col-span-2">
         <Label htmlFor="date" className="text-base">Date</Label>
         <input
           id="date"
@@ -62,7 +77,8 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, the
           min={today()}
           value={options.date}
           onChange={(e) => {
-            if (e.target.value >= today()) onChange({ ...options, date: e.target.value });
+            const date = e.target.value;
+            if (date >= today()) onChange({ ...options, date, startTime: notPast(date, options.startTime) });
           }}
           className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />

@@ -25,14 +25,32 @@ const MapBounds: React.FC<{ points: Point[] }> = ({ points }) => {
   return null;
 };
 
-export const TourMap: React.FC<{ stops: Tour['itinerary'] }> = ({ stops }) => {
+type Paths = Record<string, Point[]>;
+
+interface TourMapProps {
+  stops: Tour['itinerary'];
+  origin?: Tour['origin'];
+}
+
+export const TourMap: React.FC<TourMapProps> = ({ stops, origin }) => {
+  const [paths, setPaths] = React.useState<Paths | null>(null);
+  React.useEffect(() => {
+    import('../data/paths.json').then((module) => setPaths(module.default as unknown as Paths));
+  }, []);
+
+  const places = [...(origin ? [origin] : []), ...stops.map((stop) => stop.location)];
   // Tips replace the stop objects but not the places, so key on the ids to keep the visitor's zoom
-  const routeKey = stops.map((stop) => stop.location.id).join();
+  const routeKey = places.map((place) => place.id).join();
   const points = React.useMemo(
-    () => stops.map((stop): Point => [stop.location.lat, stop.location.lng]),
+    () => places.map((place): Point => [place.lat, place.lng]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [routeKey],
   );
+
+  const line = places.slice(1).flatMap((place, i) => {
+    const from = places[i].id;
+    return paths?.[`${from}|${place.id}`] ?? paths?.[`${place.id}|${from}`]?.slice().reverse() ?? [];
+  });
 
   return (
     <MapContainer center={[55.9486, -3.1999]} zoom={14} scrollWheelZoom={false}>
@@ -40,11 +58,13 @@ export const TourMap: React.FC<{ stops: Tour['itinerary'] }> = ({ stops }) => {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Polyline
-        key={routeKey}
-        positions={points}
-        pathOptions={{ color: '#25343d', weight: 4, className: 'route-line' }}
-      />
+      {paths && (
+        <Polyline
+          key={routeKey}
+          positions={line}
+          pathOptions={{ color: '#25343d', weight: 4, className: 'route-line' }}
+        />
+      )}
       {stops.map(({ location }, index) => (
         <Marker
           key={location.id}

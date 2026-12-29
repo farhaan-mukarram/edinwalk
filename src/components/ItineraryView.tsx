@@ -19,7 +19,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading 
     </p>
 
     <ol className="mt-6">
-      {tour.itinerary.map(({ location, estimatedTimeMin, weatherAdvice, crowdAdvice }, index) => (
+      {tour.itinerary.map(({ location, arrival, visitMin, walkMin, waitMin, weatherAdvice, crowdAdvice }, index) => (
         <li key={location.id} className="relative flex gap-4 pb-8 last:pb-0 sm:gap-5">
           {index < tour.itinerary.length - 1 && (
             <span aria-hidden="true" className="absolute top-9 bottom-0 left-4 w-0.5 bg-foreground" />
@@ -30,7 +30,11 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading 
           <div className="min-w-0 flex-1 space-y-1">
             <h3 className="text-xl leading-tight font-bold">{location.name}</h3>
             <p className="text-muted-foreground">
-              About {formatDuration(estimatedTimeMin)}
+              {walkMin > 0 && `${formatDuration(walkMin)} walk, then `}
+              {waitMin > 0 && `${formatDuration(waitMin)} wait, then `}
+              {walkMin > 0 && !waitMin && 'arrive '}
+              {arrival} for about{' '}
+              {formatDuration(visitMin)}
               {location.indoor && ', indoors'}
             </p>
             <figure className="py-2">
@@ -57,5 +61,10 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading 
         </li>
       ))}
     </ol>
+    {tour.walkBack && (
+      <p className="mt-6">
+        Allow about {formatDuration(tour.walkBack.min)} to walk back down to {tour.walkBack.to}.
+      </p>
+    )}
   </div>
 );

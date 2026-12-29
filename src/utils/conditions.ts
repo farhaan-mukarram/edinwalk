@@ -24,7 +24,6 @@ const forecastSchema = z.object({
     temperature_2m_min: day,
     temperature_2m_max: day,
     precipitation_probability_max: day,
-    sunset: z.array(z.string().regex(/T\d{2}:\d{2}/).nullable()).length(1),
   }),
 });
 
@@ -58,7 +57,6 @@ export const getWeather = async (date: string): Promise<Weather> => {
       available: true,
       summary: `${describeCode(code)}, ${Math.round(min)} to ${Math.round(max)}°C${chance}`,
       wet: code >= 51 || (wet ?? 0) >= 50, // 51 and up is drizzle, rain, snow or storms
-      sunset: daily.sunset[0]?.slice(11, 16),
     };
   } catch (error) {
     console.error("Weather lookup failed:", error);

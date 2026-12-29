@@ -1,48 +1,53 @@
-import type { Theme, Weather } from "../types";
-
-// "YYYY-MM-DD HH:MM:SS" in Edinburgh, wherever the visitor's device is.
-const inEdinburgh = (time: Date) =>
-  time.toLocaleString("sv-SE", { timeZone: "Europe/London" });
+import type { Theme, Tour, Weather } from "../types";
+import { daylight } from "./daylight";
+import { DESCENT_MIN } from "./openingHours";
+import { edinburghClock, inEdinburgh, toMinutes, toTime } from "./time";
 
 export const today = (now = new Date()) => inEdinburgh(now).slice(0, 10);
 
-/** Today, or tomorrow from 6pm. */
-export const defaultDate = (now = new Date()) =>
-  Number(inEdinburgh(now).slice(11, 13)) < 18
-    ? today(now)
-    : today(new Date(now.getTime() + 86_400_000));
+const nextHalfHour = (now: Date) =>
+  toTime(Math.min(23.5 * 60, Math.ceil(toMinutes(edinburghClock(now)) / 30) * 30));
 
-const minutes = (time: string) =>
-  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+export const hasPassed = (date: string, startTime: string, now = new Date()) =>
+  date === today(now) && startTime < edinburghClock(now);
+
+/** The chosen start time, or the next half hour if that has already passed. */
+export const notPast = (date: string, startTime: string, now = new Date()) =>
+  hasPassed(date, startTime, now) ? nextHalfHour(now) : startTime;
+
+/** The next half hour from 10am, or 10am tomorrow once it's 4pm. */
+export const defaultStart = (now = new Date()) =>
+  edinburghClock(now) < "16:00"
+    ? { date: today(now), startTime: notPast(today(now), "10:00", now) }
+    : { date: today(new Date(now.getTime() + 86_400_000)), startTime: "10:00" };
 
 export const pickTheme = (
   weather: Weather,
   date: string,
+  startTime: string,
   durationHours: number,
-  now = new Date(),
-): { theme: Theme; reason: string } => {
-  if (!weather.available)
-    return {
-      theme: "old-and-new-town",
-      reason: "There's no forecast for this date, so this walk stays in the city centre.",
-    };
-  if (weather.wet)
-    return {
-      theme: "dark-history",
-      reason: "Wet weather is forecast, and this walk has stops where you can get indoors.",
-    };
+): Theme => {
+  if (!weather.available) return "old-and-new-town";
+  if (weather.wet) return "dark-history";
+  const { sunrise, sunset } = daylight(date);
+  const start = toMinutes(startTime);
+  return start >= sunrise && start + durationHours * 60 <= sunset - DESCENT_MIN
+    ? "nature"
+    : "old-and-new-town";
+};
 
-  const daylightLeft =
-    weather.sunset && date === today(now)
-      ? minutes(weather.sunset) - minutes(inEdinburgh(now).slice(11, 16))
-      : Infinity;
-  if (daylightLeft < durationHours * 60)
-    return {
-      theme: "old-and-new-town",
-      reason: `Sunset is at ${weather.sunset}, so this walk stays off the hills.`,
-    };
-  return {
-    theme: "nature",
-    reason: "No rain is forecast and there's enough daylight for the hills.",
-  };
+/** Why we picked this walk. Reads the planned stops, so it never promises something they don't have. */
+export const explainPick = ({ theme, date, weather, itinerary }: Tour) => {
+  if (!weather.available)
+    return "There's no forecast for this date, so this walk stays in the city centre.";
+  if (weather.wet)
+    return itinerary.some((i) => i.location.indoor)
+      ? "Wet weather is forecast, so this walk favours places indoors."
+      : "Wet weather is forecast and no indoor stops fit this time, so dress for rain.";
+  if (theme === "nature")
+    return itinerary.some((i) => i.location.hill)
+      ? "No rain is forecast and there's enough daylight for the hills."
+      : "No rain is forecast, so it's a good time for views over the city.";
+  const { sunrise, sunset } = daylight(date);
+  return `Daylight is from ${toTime(sunrise)} to ${toTime(sunset)}, so this walk stays off the hills.`;
 };

@@ -1,104 +1,82 @@
-import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
+import { EDINBURGH_LOCATIONS } from "../data/mockData";
+import metres from "../data/walks.json";
 import type { Location, Tour, TourPreferences, Weather } from "../types";
 import { estimateCrowds } from "./conditions";
+import { openOn } from "./openingHours";
+import { planRoute, timeRoute, type RouteInput } from "./planRoute";
+import { toMinutes, toTime } from "./time";
 
 const PACE = {
-  relaxed: { avgVisit: 60, walkingKmh: 3 },
-  moderate: { avgVisit: 45, walkingKmh: 4.5 },
-  brisk: { avgVisit: 25, walkingKmh: 6 },
+  relaxed: { visit: 1.3, kmh: 3 },
+  moderate: { visit: 1, kmh: 4.5 },
+  brisk: { visit: 0.7, kmh: 6 },
 };
 
-const getDistance = (
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number,
-) => {
-  const R = 6371; // Radius of the earth in km
-  const dLat = (lat2 - lat1) * (Math.PI / 180);
-  const dLon = (lon2 - lon1) * (Math.PI / 180);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
+const metresBetween = (a: string, b: string) => {
+  const walks: Record<string, number> = metres;
+  return walks[`${a}|${b}`] ?? walks[`${b}|${a}`];
 };
 
-// shortcut: straight-line, nearest-stop-first and can overrun short tours, replace with planRoute() in Phase 2
-const getRoute = (preferences: TourPreferences) => {
-  const startId =
-    preferences.startPoint ??
-    THEMES.find((theme) => theme.id === preferences.theme)?.start;
-  const startLocation =
-    EDINBURGH_LOCATIONS.find((loc) => loc.id === startId) ||
-    EDINBURGH_LOCATIONS[0];
-  const unvisited = EDINBURGH_LOCATIONS.filter(
-    (loc) =>
-      loc.themes.includes(preferences.theme) && loc.id !== startLocation.id,
-  );
-  const stops: Location[] = [startLocation];
-
-  let currentLoc = startLocation;
-  let totalDistance = 0;
-  const maxStops = Math.max(
-    3,
-    Math.floor(
-      (preferences.durationHours * 60) /
-        (PACE[preferences.pace].avgVisit + 15),
-    ),
+/** A walk can't end up a hill, so this is the nearest place in the city to walk back to. */
+const wayBack = (hill: Location) =>
+  EDINBURGH_LOCATIONS.filter((l) => !l.hill).reduce((a, b) =>
+    metresBetween(hill.id, b.id) < metresBetween(hill.id, a.id) ? b : a,
   );
 
-  while (unvisited.length > 0 && stops.length < maxStops) {
-    let nearestIdx = 0;
-    let nearestDist = Infinity;
+/** 1 to 3, from how often people look the place up. */
+const interest = ({ views }: Location) => (views > 100_000 ? 3 : views > 20_000 ? 2 : 1);
 
-    for (let i = 0; i < unvisited.length; i++) {
-      const dist = getDistance(
-        currentLoc.lat,
-        currentLoc.lng,
-        unvisited[i].lat,
-        unvisited[i].lng,
-      );
-      if (dist < nearestDist) {
-        nearestDist = dist;
-        nearestIdx = i;
-      }
-    }
+export const buildTour = (preferences: TourPreferences, weather: Weather): Tour => {
+  const { theme, date, startPoint, startTime, durationHours } = preferences;
+  const pace = PACE[preferences.pace];
+  const start = toMinutes(startTime);
+  const walkMin = (a: string, b: string) =>
+    Math.ceil(metresBetween(a, b) / ((pace.kmh * 1000) / 60));
+  const walkBackMin = (l: Location) => (l.hill ? walkMin(l.id, wayBack(l).id) : 0);
+  const input: RouteInput = {
+    start,
+    end: start + durationHours * 60,
+    origin: startPoint,
+    walkMin,
+    candidates: EDINBURGH_LOCATIONS.filter((l) => l.themes.includes(theme)).map((l) => ({
+      id: l.id,
+      visitMin: l.guided ? l.visitMin : Math.round((l.visitMin * pace.visit) / 5) * 5,
+      value: interest(l) * (weather.wet && l.indoor ? 2 : 1),
+      open: openOn(l, date, walkBackMin(l)),
+      cantBeFirst: l.hill,
+      walkBackMin: walkBackMin(l),
+    })),
+  };
+  const kept = preferences.stops && timeRoute(input, preferences.stops);
+  const route = kept || planRoute(input);
 
-    currentLoc = unvisited.splice(nearestIdx, 1)[0];
-    totalDistance += nearestDist;
-    stops.push(currentLoc);
-  }
-
-  return { stops, totalDistance };
-};
-
-export const buildTour = (
-  preferences: TourPreferences,
-  weather: Weather,
-): Tour => {
-  const { stops, totalDistance } = getRoute(preferences);
-  const walkingMin =
-    (totalDistance / PACE[preferences.pace].walkingKmh) * 60;
-  const visitMin = Math.max(
-    15,
-    Math.floor((preferences.durationHours * 60 - walkingMin) / stops.length),
+  const place = (id: string) => EDINBURGH_LOCATIONS.find((l) => l.id === id)!;
+  const last = route.length ? place(route.at(-1)!.id) : undefined;
+  const backTo = last?.hill ? wayBack(last) : undefined;
+  const path = [startPoint, ...route.map((v) => v.id), backTo?.id].filter((id) => id !== undefined);
+  const distance = path.slice(1).reduce(
+    (sum, id, i) => sum + (id === path[i] ? 0 : metresBetween(path[i], id)),
+    0,
   );
+  const end = (route.at(-1)?.leave ?? start) + (last ? walkBackMin(last) : 0);
 
   return {
-    itinerary: stops.map((location) => ({
-      location,
-      estimatedTimeMin: visitMin,
+    itinerary: route.map((v, i) => ({
+      location: place(v.id),
+      arrival: toTime(v.arrive),
+      visitMin: v.leave - v.arrive,
+      walkMin: v.walkMin,
+      waitMin: v.arrive - v.walkMin - (route[i - 1]?.leave ?? start),
     })),
-    totalDistanceKm: Number(totalDistance.toFixed(2)),
-    totalDurationMin: Math.round(visitMin * stops.length + walkingMin),
-    theme: preferences.theme,
-    date: preferences.date,
+    origin: startPoint && startPoint !== route[0]?.id ? place(startPoint) : undefined,
+    walkBack: last && backTo && { to: backTo.name, min: walkBackMin(last) },
+    replanned: Boolean(preferences.stops && !kept),
+    end: toTime(end),
+    totalDistanceKm: Number((distance / 1000).toFixed(1)),
+    theme,
+    date,
     weather,
-    crowds: estimateCrowds(preferences.date),
+    crowds: estimateCrowds(date),
     tipsAvailable: false,
   };
 };
