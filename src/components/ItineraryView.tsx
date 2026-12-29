@@ -63,7 +63,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading 
     </ol>
     {tour.walkBack && (
       <p className="mt-6">
-        Allow about {formatDuration(tour.walkBack.min)} to walk back down to {tour.walkBack.to}.
+        Allow about {formatDuration(tour.walkBack.min)} to walk back to {tour.walkBack.to}.
       </p>
     )}
   </div>

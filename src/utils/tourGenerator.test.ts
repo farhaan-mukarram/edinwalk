@@ -5,7 +5,7 @@ import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import { PHOTOS } from "../data/photos";
 import { estimateCrowds, getWeather } from "./conditions";
 import { defaultStart, explainPick, notPast, pickTheme } from "./pickTheme";
-import { fromQuery, toQuery } from "./share";
+import { addressQuery, fromQuery, shareQuery, toQuery } from "./share";
 import { addTips, buildTour, recommendTour } from "./tourGenerator";
 
 vi.mock("ai", async (original) => ({
@@ -134,9 +134,60 @@ test("the reason matches the planned stops", () => {
   const reason = (theme: "dark-history" | "nature", wet: boolean, startTime: string, durationHours: number) =>
     explainPick(buildTour({ ...prefs, startPoint: undefined, date: "2027-02-02", theme, startTime, durationHours }, { ...dry, wet }));
   expect(reason("dark-history", true, "10:00", 2)).toContain("favours places indoors");
-  expect(reason("dark-history", true, "19:00", 2)).toContain("no indoor stops fit");
-  expect(reason("nature", false, "10:00", 4)).toContain("enough daylight for the hills");
-  expect(reason("nature", false, "10:00", 1)).not.toContain("hills");
+  expect(reason("dark-history", true, "19:00", 2)).toContain("all outdoors");
+  expect(reason("nature", false, "10:00", 4)).toContain("enough daylight for Holyrood Park");
+  expect(reason("nature", false, "10:00", 1)).not.toContain("Holyrood Park");
+});
+
+test("any place can be asked for, and our pick suits it", () => {
+  // A Saturday in July, when everywhere is open
+  const options = { ...prefs, startPoint: undefined, date: "2027-07-10", durationHours: 6 };
+  for (const { id, name, themes } of EDINBURGH_LOCATIONS)
+    for (const wet of [false, true]) {
+      const { tour, reason } = recommendTour({ ...options, mustInclude: id }, { ...dry, wet });
+      expect(tour.itinerary.map((i) => i.location.id)).toContain(id);
+      expect(tour.leftOut).toBeUndefined();
+      expect(themes).toContain(tour.theme);
+      expect(reason).toMatch(new RegExp(`includes ${name}|forecast`));
+    }
+});
+
+test("a place asked for joins a theme it isn't part of, sunset walks included", () => {
+  const options = { ...prefs, startPoint: undefined, date: "2027-07-10", durationHours: 4, mustInclude: "surgeons-hall" };
+  for (const { id: theme } of THEMES) {
+    const tour = buildTour({ ...options, theme }, dry);
+    const ids = tour.itinerary.map((i) => i.location.id);
+    if (theme === "sunset") {
+      expect(tour.leftOut?.id).toBe("surgeons-hall"); // closes hours before sunset
+      expect(ids.at(-1)).toBe("calton-hill");
+    } else expect(ids).toContain("surgeons-hall");
+  }
+});
+
+test("a place that's closed is left out, and the walk still goes ahead", () => {
+  const options = { ...prefs, startPoint: undefined, date: "2027-01-02", mustInclude: "surgeons-hall" };
+  const { tour } = recommendTour(options, { ...dry, wet: true });
+  expect(tour.leftOut?.id).toBe("surgeons-hall");
+  expect(tour.theme).toBe("dark-history");
+  expect(tour.itinerary.length).toBeGreaterThan(0);
+});
+
+test("a wet walk goes indoors whenever a short one could", () => {
+  for (const startTime of ["10:00", "12:00", "15:00"])
+    for (const durationHours of [1, 2, 4]) {
+      const tour = buildTour({ ...prefs, startPoint: undefined, date: "2027-02-03", theme: "dark-history", startTime, durationHours }, { ...dry, wet: true });
+      expect(tour.itinerary.some((i) => i.location.indoor)).toBe(true);
+    }
+});
+
+test("tomorrow is the next day, even when the clocks go forward", () => {
+  expect(defaultStart(new Date("2027-03-27T23:30:00Z")).date).toBe("2027-03-28");
+  expect(defaultStart(new Date("2027-10-30T22:30:00Z")).date).toBe("2027-10-31");
+});
+
+test("doesn't claim AI tips when none match the stops", async () => {
+  vi.mocked(generateText).mockResolvedValue({ output: { stops: [] } } as unknown as Awaited<ReturnType<typeof generateText>>);
+  expect((await generateTour(prefs)).tipsAvailable).toBe(false);
 });
 
 test("changing the date to today never leaves a start time that has passed", () => {
@@ -156,6 +207,8 @@ test("a guided tour takes the same time at any pace", () => {
 
 test("a shared link rebuilds the same walk", () => {
   expect(fromQuery(toQuery(prefs), now)).toEqual(prefs);
+  const asked = { ...prefs, mustInclude: "botanic-garden", stops: ["botanic-garden", "dean-village"] };
+  expect(fromQuery(toQuery(asked), now)).toEqual(asked);
   const noStart = { ...prefs, startPoint: undefined };
   expect(fromQuery(toQuery(noStart), now)).toEqual(noStart);
 });
@@ -209,6 +262,7 @@ test.each([
   toQuery(prefs).replace("2099-06-01", "2099-02-31"),
   toQuery(prefs).replace("edinburgh-castle", "%3Cscript%3E"),
   toQuery(prefs).replace("10%3A00", "25%3A00"),
+  `${toQuery(prefs)}&include=nowhere`,
   `${toQuery(prefs)}&stops=grassmarket,nowhere`,
   `${toQuery(prefs)}&stops=grassmarket,grassmarket`,
 ])("ignores a broken link: %s", (query) => {
@@ -222,4 +276,49 @@ test("every place has a credited photo", () => {
     expect(PHOTOS[id]?.author).toBeTruthy();
     expect(PHOTOS[id]?.license).toBeTruthy();
   }
+});
+
+test("a place asked for goes later in the walk rather than being left out for a long wait", () => {
+  const plan = (o: Partial<TourPreferences>) =>
+    buildTour({ theme: "dark-history", date: "2027-01-20", startTime: "09:00", durationHours: 2, pace: "moderate", ...o }, dry);
+  expect(plan({ mustInclude: "national-gallery" }).leftOut).toBeUndefined();
+  expect(plan({ mustInclude: "edinburgh-castle", date: "2027-06-16", startTime: "08:00", durationHours: 3 }).leftOut).toBeUndefined();
+  expect(plan({ mustInclude: "princes-street-gardens", theme: "sunset", date: "2027-04-20", durationHours: 3 }).leftOut).toBeUndefined();
+});
+
+test("asking for a place never moves the walk to sunset, or outdoors in the rain", () => {
+  const options = { date: "2027-01-20", startTime: "07:00", durationHours: 1, pace: "moderate" } as const;
+  const early = recommendTour({ ...options, mustInclude: "old-calton-burial-ground" }, { ...dry, wet: true });
+  expect(early.tour.theme).not.toBe("sunset");
+  const wet = recommendTour({ ...options, startTime: "10:00", durationHours: 2, mustInclude: "calton-hill" }, { ...dry, wet: true });
+  expect(wet.tour.leftOut).toBeUndefined();
+  expect(wet.tour.itinerary.some((i) => i.location.indoor)).toBe(true);
+});
+
+test("the reason stays true when a walk goes to Holyrood Park or starts there", () => {
+  const options = { theme: "old-and-new-town", date: "2027-01-20", startTime: "10:00", durationHours: 2, pace: "brisk" } as const;
+  const asked = buildTour({ ...options, mustInclude: "arthurs-seat" }, { available: false, summary: "" });
+  expect(asked.leftOut).toBeUndefined();
+  expect(explainPick(asked)).toContain("check the weather");
+  expect(explainPick(buildTour({ ...options, startPoint: "arthurs-seat" }, dry))).not.toContain("stays out");
+  expect(explainPick(buildTour(options, dry))).toContain("stays out of Holyrood Park");
+});
+
+test("a shared walk with a long wait is replanned", () => {
+  const walk = { theme: "old-and-new-town", date: "2027-07-10", startTime: "08:00", durationHours: 4, pace: "moderate", stops: ["edinburgh-castle"] } as const;
+  const tour = buildTour({ ...walk, stops: [...walk.stops] }, dry); // opens at 09:30
+  expect(tour.replanned).toBe(true);
+  expect(Math.max(...tour.itinerary.map((i) => i.waitMin))).toBeLessThanOrEqual(20);
+});
+
+test("a changed walk is shared as shown, but its own address remembers the change", () => {
+  const walk: TourPreferences = { theme: "old-and-new-town", date: "2027-01-01", startTime: "10:00", durationHours: 3, pace: "moderate", stops: ["edinburgh-castle", "victoria-street"] };
+  const now = new Date("2026-12-29T09:00:00Z");
+  const tour = buildTour(walk, dry);
+  expect(tour.replanned).toBe(true);
+  expect(buildTour(fromQuery(addressQuery(walk, tour), now)!, dry).replanned).toBe(true);
+  // The next person gets the same stops, whatever their forecast
+  const friend = buildTour(fromQuery(shareQuery(walk, tour), now)!, { ...dry, wet: true });
+  expect(friend.itinerary).toEqual(tour.itinerary);
+  expect(friend.replanned).toBe(false);
 });

@@ -1,12 +1,11 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 
-/** Shares the current address, which App keeps in step with the walk. */
-export const ShareButton: React.FC<{ title: string }> = ({ title }) => {
+export const ShareButton: React.FC<{ title: string; query: string }> = ({ title, query }) => {
   const [message, setMessage] = React.useState('');
 
   const share = async () => {
-    const url = window.location.href;
+    const url = new URL(query, window.location.href).href;
     // Phones get their own share sheet; desktops copy, which is what people expect there
     if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
       try {

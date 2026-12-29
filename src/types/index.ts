@@ -35,8 +35,10 @@ export interface Location {
   festiveHoursKnown?: boolean;
   /** Yearly closures as [first, last] MM-DD */
   closed?: [string, string][];
-  /** Up a hill: a walk can't begin here, and it needs daylight, including to get back down */
-  hill?: boolean;
+  /** Out in Holyrood Park: a walk can't begin here, and it needs daylight, including to get back */
+  holyroodPark?: boolean;
+  /** Not a sensible stop after dark, even if it stays open */
+  daylightOnly?: boolean;
   /** A tour of fixed length, whatever the visitor's pace */
   guided?: boolean;
   /** Looks west over the city, and is safe to leave at dusk */
@@ -52,6 +54,8 @@ export interface TourPreferences {
   date: string;
   /** Edinburgh local time, HH:MM. A sunset walk may start later than this. */
   startTime: string;
+  /** Id of a place the visitor asked for, whatever the theme */
+  mustInclude?: string;
   /** Exact stops from a shared link */
   stops?: string[];
 }
@@ -69,7 +73,7 @@ export interface ItineraryItem {
   visitMin: number;
   /** From the previous stop, or from the chosen starting point */
   walkMin: number;
-  /** Time spent waiting for it to open, or for daylight on a hill */
+  /** Time spent waiting for it to open, or for daylight */
   waitMin: number;
   weatherAdvice?: string;
   crowdAdvice?: string;
@@ -79,10 +83,12 @@ export interface Tour {
   itinerary: ItineraryItem[];
   /** Set when the walk sets off from somewhere that isn't its first stop */
   origin?: Location;
-  /** Set when the last stop is up a hill. Included in the end time and distance. */
+  /** Set when the last stop is in Holyrood Park. Included in the end time and distance. */
   walkBack?: { to: string; min: number };
   /** True if a shared link's stops no longer fit, so these are different ones */
   replanned: boolean;
+  /** The place the visitor asked for, if it couldn't be included */
+  leftOut?: Location;
   start: string;
   end: string;
   totalDistanceKm: number;

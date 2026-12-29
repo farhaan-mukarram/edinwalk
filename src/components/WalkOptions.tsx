@@ -16,6 +16,27 @@ interface WalkOptionsProps {
   onThemeChange: (theme: Theme) => void;
 }
 
+const DateField: React.FC<{ value: string; onChange: (date: string) => void }> = ({ value, onChange }) => {
+  // A half-typed date can look like a past one, so keep what's typed until the visitor leaves the field
+  const [typed, setTyped] = React.useState<string | null>(null);
+  return (
+    <input
+      id="date"
+      type="date"
+      required
+      min={today()}
+      value={typed ?? value}
+      onBlur={() => setTyped(null)}
+      onChange={(e) => {
+        const date = e.target.value;
+        setTyped(date);
+        if (date >= today()) onChange(date);
+      }}
+      className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    />
+  );
+};
+
 export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, theme, onThemeChange }) => (
   <section aria-labelledby="options" className="space-y-5 border-t border-input pt-6">
     <h2 id="options" className="text-xl font-bold">Make it yours</h2>
@@ -70,18 +91,7 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, the
 
       <div className="space-y-2 sm:col-span-2">
         <Label htmlFor="date" className="text-base">Date</Label>
-        <input
-          id="date"
-          type="date"
-          required
-          min={today()}
-          value={options.date}
-          onChange={(e) => {
-            const date = e.target.value;
-            if (date >= today()) onChange({ ...options, date, startTime: notPast(date, options.startTime) });
-          }}
-          className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
+        <DateField value={options.date} onChange={(date) => onChange({ ...options, date, startTime: notPast(date, options.startTime) })} />
       </div>
 
       <div className="space-y-2 sm:col-span-2">
@@ -93,6 +103,23 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, the
           onChange={(e) => onChange({ ...options, startPoint: e.target.value || undefined })}
         >
           <NativeSelectOption value="">Best place for this walk</NativeSelectOption>
+          {EDINBURGH_LOCATIONS.map((location) => (
+            <NativeSelectOption key={location.id} value={location.id}>
+              {location.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
+
+      <div className="space-y-2 sm:col-span-2">
+        <Label htmlFor="include" className="text-base">Must include</Label>
+        <NativeSelect
+          id="include"
+          className="w-full"
+          value={options.mustInclude ?? ''}
+          onChange={(e) => onChange({ ...options, mustInclude: e.target.value || undefined })}
+        >
+          <NativeSelectOption value="">No particular place</NativeSelectOption>
           {EDINBURGH_LOCATIONS.map((location) => (
             <NativeSelectOption key={location.id} value={location.id}>
               {location.name}

@@ -11,7 +11,7 @@ import { getWeather } from "./utils/conditions";
 import { daylight } from "./utils/daylight";
 import { formatDate } from "./utils/format";
 import { defaultStart, hasPassed, today } from "./utils/pickTheme";
-import { fromQuery, toQuery } from "./utils/share";
+import { addressQuery, fromQuery, shareQuery } from "./utils/share";
 import { toTime } from "./utils/time";
 import { addTips, buildTour, recommendTour } from "./utils/tourGenerator";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,8 @@ const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 function App() {
   const [shared] = React.useState(() => fromQuery(window.location.search));
-  const [view, setView] = React.useState<"pick" | "walk" | "about">(shared ? "walk" : "pick");
+  const [view, setView] = React.useState<"pick" | "walk">(shared ? "walk" : "pick");
+  const [about, setAbout] = React.useState(false);
   const [options, setOptions] = React.useState<Options>(() => ({
     durationHours: shared?.durationHours ?? 2,
     pace: shared?.pace ?? "moderate",
@@ -29,6 +30,7 @@ function App() {
       date: shared.date,
       startTime: shared.startTime,
       startPoint: shared.startPoint,
+      mustInclude: shared.mustInclude,
       stops: shared.stops,
     }),
   }));
@@ -87,7 +89,7 @@ function App() {
       null,
       "",
       plan && (view === "walk" || empty)
-        ? toQuery({ ...plan.preferences, stops: plan.tour.itinerary.map((i) => i.location.id) })
+        ? addressQuery(plan.preferences, plan.tour)
         : window.location.pathname,
     );
   }, [view, plan, empty]);
@@ -103,8 +105,8 @@ function App() {
           {([["pick", "Your walk"], ["about", "About"]] as const).map(([id, label]) => (
             <button
               key={id}
-              onClick={() => setView(id)}
-              aria-current={(view === "about") === (id === "about") ? "page" : undefined}
+              onClick={() => setAbout(id === "about")}
+              aria-current={about === (id === "about") ? "page" : undefined}
               className="py-2 font-semibold underline-offset-8 outline-offset-4 outline-background hover:underline aria-[current=page]:underline aria-[current=page]:decoration-primary aria-[current=page]:decoration-3"
             >
               {label}
@@ -113,7 +115,7 @@ function App() {
         </nav>
       </header>
 
-      {view === "about" ? (
+      {about ? (
         <main>
           <About />
         </main>
@@ -148,6 +150,12 @@ function App() {
                     <p role="status" className="border-l-4 border-primary pl-3">
                       The shared stops no longer all fit, so this walk has different ones. Check
                       with whoever sent it before you meet.
+                    </p>
+                  )}
+                  {tour.leftOut && !empty && (
+                    <p role="status" className="border-l-4 border-primary pl-3">
+                      We couldn't fit in {tour.leftOut.name}: it's closed or there isn't enough time.
+                      Try a longer walk, or another start time or date.
                     </p>
                   )}
                   {hasPassed(date, tour.start) && !empty && (
@@ -202,7 +210,10 @@ function App() {
 
                       {view === "walk" ? (
                         <>
-                          <ShareButton title={`${plan.theme.label} walk in Edinburgh`} />
+                          <ShareButton
+                            title={`${plan.theme.label} walk in Edinburgh`}
+                            query={shareQuery(plan.preferences, plan.tour)}
+                          />
                           <ItineraryView
                             tour={tour}
                             tipsLoading={planTips === null}

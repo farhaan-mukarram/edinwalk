@@ -16,7 +16,8 @@ export const notPast = (date: string, startTime: string, now = new Date()) =>
   hasPassed(date, startTime, now) ? nextHalfHour(now) : startTime;
 
 export const tomorrowStart = (now = new Date()) => ({
-  date: today(new Date(now.getTime() + 86_400_000)),
+  // By date, not by 24 hours: a day is 23 hours long when the clocks go forward
+  date: new Date(Date.parse(today(now)) + 86_400_000).toISOString().slice(0, 10),
   startTime: "10:00",
 });
 
@@ -42,19 +43,25 @@ export const pickTheme = (
 };
 
 /** Why we picked this walk. Reads the planned stops, so it never promises something they don't have. */
-export const explainPick = ({ theme, date, weather, itinerary }: Tour) => {
+export const explainPick = ({ theme, date, weather, itinerary, origin }: Tour) => {
+  const places = [...(origin ? [origin] : []), ...itinerary.map((i) => i.location)];
   if (!weather.available)
-    return "There's no forecast for this date, so this walk stays in the city centre.";
+    // A visitor can ask for a place, or start from one, that isn't part of this theme
+    return places.every((l) => l.themes.includes(theme))
+      ? "There's no forecast for this date, so this walk stays in the city centre."
+      : "There's no forecast for this date, so check the weather before you set off.";
   if (weather.wet)
     return itinerary.some((i) => i.location.indoor)
       ? "Wet weather is forecast, so this walk favours places indoors."
-      : "Wet weather is forecast and no indoor stops fit this time, so dress for rain.";
+      : "Wet weather is forecast and these stops are all outdoors, so dress for rain.";
   if (theme === "nature")
-    return itinerary.some((i) => i.location.hill)
-      ? "No rain is forecast and there's enough daylight for the hills."
-      : "No rain is forecast, so it's a good time for views over the city.";
+    return itinerary.some((i) => i.location.holyroodPark)
+      ? "No rain is forecast and there's enough daylight for Holyrood Park."
+      : "No rain is forecast, so it's a good time to be outdoors.";
   const { sunrise, sunset } = daylight(date);
   if (theme === "sunset")
     return `No rain is forecast and the sun sets at ${toTime(sunset)}, so this walk gets you to a viewpoint in time.`;
-  return `Daylight is from ${toTime(sunrise)} to ${toTime(sunset)}, so this walk stays off the hills.`;
+  if (places.some((l) => l.holyroodPark))
+    return `The sun sets at ${toTime(sunset)}, and this walk is out of Holyrood Park before then.`;
+  return `Daylight is from ${toTime(sunrise)} to ${toTime(sunset)}, so this walk stays out of Holyrood Park.`;
 };

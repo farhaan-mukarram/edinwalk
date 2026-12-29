@@ -24,6 +24,7 @@ const randomCase = (seed: number): RouteInput & { candidates: Candidate[] } => {
   return {
     start: 600,
     end: 600 + int(1, 5) * 60,
+    maxWait: [0, 10, 20, 60, Infinity][int(0, 4)],
     origin: next() < 0.5 ? "a" : undefined,
     walkMin: (a, b) => walk.get(a < b ? a + b : b + a)!,
     candidates: ids.map((id) => {
@@ -36,8 +37,8 @@ const randomCase = (seed: number): RouteInput & { candidates: Candidate[] } => {
 const orders = (ids: string[]): string[][] =>
   ids.flatMap((id) => [[id], ...orders(ids.filter((x) => x !== id)).map((rest) => [id, ...rest])]);
 
-test("matches brute force on 200 random cases", () => {
-  for (let seed = 1; seed <= 200; seed++) {
+test("matches brute force on 400 random cases", () => {
+  for (let seed = 1; seed <= 400; seed++) {
     const input = randomCase(seed);
     const score = (ids: string[]) =>
       ids.reduce((sum, id) => sum + input.candidates.find((c) => c.id === id)!.value, 0);
@@ -55,27 +56,29 @@ test("matches brute force on 200 random cases", () => {
   }
 });
 
-test("never runs over time, visits a closed place, starts on a hilltop or is up a hill in the dark", () => {
+test("never runs over time, visits a closed place, starts in Holyrood Park or is there in the dark", () => {
   for (const { id: theme } of THEMES)
     for (const date of ["2026-12-25", "2026-12-29", "2027-01-05", "2027-02-02", "2027-07-04"])
       for (const startTime of ["04:00", "08:00", "10:00", "14:30", "19:00"])
         for (const durationHours of [1, 2, 4, 6])
           for (const pace of ["relaxed", "brisk"] as const)
-            for (const startPoint of [undefined, "dean-village"]) {
-              // No forecast: safety on the hills must not depend on one
+            for (const [startPoint, mustInclude] of [[], ["dean-village"], [undefined, "arthurs-seat"]]) {
+              // No forecast: safety in the park must not depend on one
               const weather = { available: false, summary: "" };
               const { sunrise, sunset } = daylight(date);
-              const tour = buildTour({ theme, date, startTime, durationHours, pace, startPoint }, weather);
+              const tour = buildTour({ theme, date, startTime, durationHours, pace, startPoint, mustInclude }, weather);
               expect(toMinutes(tour.end) - toMinutes(tour.start)).toBeLessThanOrEqual(durationHours * 60);
               expect(toMinutes(tour.start)).toBeGreaterThanOrEqual(toMinutes(startTime));
-              expect(Boolean(tour.walkBack)).toBe(Boolean(tour.itinerary.at(-1)?.location.hill));
+              expect(Boolean(tour.walkBack)).toBe(Boolean(tour.itinerary.at(-1)?.location.holyroodPark));
               if (tour.walkBack) expect(toMinutes(tour.end)).toBeLessThanOrEqual(sunset);
-              if (!startPoint) expect(tour.itinerary[0]?.location.hill).toBeFalsy();
+              if (!startPoint) expect(tour.itinerary[0]?.location.holyroodPark).toBeFalsy();
+              expect(Math.max(0, ...tour.itinerary.map((i) => i.waitMin))).toBeLessThanOrEqual(20);
               for (const { location, arrival, visitMin } of tour.itinerary) {
-                if (location.hill) {
+                if (location.holyroodPark) {
                   expect(toMinutes(arrival)).toBeGreaterThanOrEqual(sunrise);
                   expect(toMinutes(arrival) + visitMin).toBeLessThanOrEqual(sunset - 45);
                 }
+                if (theme === "sunset" && location.sunsetView) continue; // stays past sunset on purpose
                 const open = openOn(location, date);
                 expect(open).not.toBeNull();
                 expect(toMinutes(arrival)).toBeGreaterThanOrEqual(open!.from);
@@ -101,7 +104,11 @@ test.each([
   ["national-gallery", "2027-01-01", [720, 1020]],
   ["mary-kings-close", "2027-01-05", [600, 1080]],
   ["holyroodhouse", "2027-06-28", null], // royal closure
-  ["old-calton-burial-ground", "2027-01-25", [540, 1020]],
+  ["old-calton-burial-ground", "2027-01-25", [540, 989]], // sunset, before its 17:00 closing
+  ["scottish-parliament", "2027-01-04", null], // Christmas recess
+  ["scottish-parliament", "2027-01-05", [600, 1020]],
+  ["scottish-parliament", "2027-02-07", null], // Sunday
+  ["museum-of-edinburgh", "2027-02-02", null], // Tuesday
   ["grassmarket", "2026-12-25", [0, 1440]],
 ])("%s on %s is open %j", (id, date, expected) => {
   const open = openOn(place(id), date);
@@ -161,6 +168,7 @@ test("when a last stop has to wait, it still takes the shorter way there", () =>
   const route = planRoute({
     start: 0,
     end: 300,
+    maxWait: Infinity,
     walkMin: (from, to) => minutes[[from, to].sort().join("|")],
     candidates: [
       { id: "a", visitMin: 10, value: 1, open: always },
@@ -180,4 +188,62 @@ test("a shared sunset walk is replanned if a new date leaves a long wait", () =>
   expect(tour.replanned).toBe(true);
   expect(tour.itinerary.at(-1)!.location.id).toBe("calton-hill");
   expect(Math.max(...tour.itinerary.map((i) => i.waitMin))).toBeLessThanOrEqual(20);
+});
+
+test("daylight-only places are never visited in the dark", () => {
+  for (const date of ["2026-12-30", "2027-06-21"])
+    for (const id of ["calton-hill", "the-meadows", "inverleith-park", "greyfriars-kirkyard", "canongate-kirkyard", "st-cuthberts-kirkyard"]) {
+      const open = openOn(place(id), date)!;
+      expect([open.from, open.to]).toEqual([daylight(date).sunrise, daylight(date).sunset]);
+    }
+});
+
+test("everywhere in Holyrood Park is marked as such", () => {
+  const park = EDINBURGH_LOCATIONS.filter((l) => l.holyroodPark).map((l) => l.id);
+  expect(park.sort()).toEqual(["arthurs-seat", "duddingston-loch", "salisbury-crags", "st-anthonys-chapel"]);
+});
+
+test("a walk never sets off from Holyrood Park in the dark", () => {
+  const from = (startPoint: string, startTime: string, pace: "relaxed" | "moderate" = "moderate") =>
+    buildTour(
+      { theme: "old-and-new-town", date: "2027-02-03", startTime, durationHours: 3, pace, startPoint },
+      { available: false, summary: "" },
+    ).itinerary.length;
+  expect(from("arthurs-seat", "21:00")).toBe(0);
+  expect(from("duddingston-loch", "05:00")).toBe(0);
+  expect(from("arthurs-seat", "16:40")).toBe(0); // sunset is 16:48
+  expect(from("st-anthonys-chapel", "16:00")).toBeGreaterThan(0);
+  expect(from("st-anthonys-chapel", "16:30")).toBe(0); // under 45 minutes of light left
+  expect(from("arthurs-seat", "12:00")).toBeGreaterThan(0);
+  expect(from("grassmarket", "21:00")).toBeGreaterThan(0);
+});
+
+test("a sunset walk leaves Holyrood Park at least 45 minutes before sunset", () => {
+  for (const startPoint of ["arthurs-seat", "salisbury-crags", "st-anthonys-chapel", "duddingston-loch"])
+    for (const date of ["2027-02-03", "2027-06-21"])
+      for (const pace of ["relaxed", "moderate", "brisk"] as const) {
+        const tour = buildTour(
+          { theme: "sunset", date, startTime: "12:00", durationHours: 3, pace, startPoint },
+          { available: false, summary: "" },
+        );
+        if (tour.itinerary.length) expect(toMinutes(tour.start)).toBeLessThanOrEqual(daylight(date).sunset - 45);
+      }
+});
+
+test("takes the slower way round when the quick one means waiting too long at the next stop", () => {
+  // The quick order gets to z at 45, the slow one at 70, and z opens at 90
+  const minutes: Record<string, number> = { "a|b": 5, "b|c": 5, "a|c": 30, "a|z": 5, "b|z": 200, "c|z": 5 };
+  const always = { from: 0, to: 1440 };
+  const route = planRoute({
+    start: 0,
+    end: 150,
+    maxWait: 20,
+    walkMin: (from, to) => minutes[[from, to].sort().join("|")],
+    candidates: [
+      ...["a", "b", "c"].map((id) => ({ id, visitMin: 10, value: 1, open: always })),
+      { id: "z", visitMin: 10, value: 1, open: { from: 90, to: 1440 } },
+    ],
+  });
+  expect(route.length).toBe(4);
+  expect(route.at(-1)).toMatchObject({ id: "z", arrive: 90 });
 });
