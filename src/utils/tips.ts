@@ -1,4 +1,4 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { Location, TourPreferences } from "../types";
@@ -20,14 +20,11 @@ export const getTips = async (
   weather: Weather,
   crowds: string,
 ) => {
-  const anthropic = createAnthropic({
-    apiKey: import.meta.env.VITE_ANTHROPIC_API_KEY,
-    headers: { "anthropic-dangerous-direct-browser-access": "true" },
-  });
+  const openai = createOpenAI({ apiKey: import.meta.env.VITE_OPENAI_API_KEY });
   const { output } = await generateText({
-    model: anthropic("claude-haiku-5-5"),
+    model: openai("gpt-6-luna"),
     output: Output.object({ schema: tipsSchema }),
-    providerOptions: { anthropic: { effort: "low" } },
+    providerOptions: { openai: { reasoningEffort: "low" } },
     maxOutputTokens: 4000,
     maxRetries: 1,
     abortSignal: AbortSignal.timeout(20_000),

@@ -10,7 +10,9 @@ An AI-powered walking tour planner for the city of Edinburgh to reduce decision 
 
 # Features:
 - Generates personalized travel itineraries based on user preferences such as location, theme, start date, and walking pace.
-- Integrates real-time weather and crowd-level data to dynamically optimize tour recommendations.
+- Shows the Open-Meteo forecast for the chosen date and a crowd estimate based on season and weekday.
+- Adds AI-written tips for each stop when run locally with an OpenAI API key.
+- Still returns the planned route when the AI or the forecast is unavailable.
 
 # Built with:
 - React
@@ -18,7 +20,17 @@ An AI-powered walking tour planner for the city of Edinburgh to reduce decision 
 - TailwindCSS
 - Framer Motion
 - React Leaflet
-- OpenAI AI SDK
+- OpenAI API
 - Vercel AI SDK
+- Zod
 - Vite
 
+# Run locally:
+```sh
+npm install
+cp .env.example .env   # add your VITE_OPENAI_API_KEY (optional: without it, tours have no tips)
+npm run dev
+```
+Other commands: `npm test`, `npm run lint`, `npm run build`.
+
+To deploy, run `npm run build` and host `dist/` on any static host. AI tips are left out of production builds, because a key in browser code would be public.
