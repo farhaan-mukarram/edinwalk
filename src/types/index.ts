@@ -1,13 +1,11 @@
-export type Theme = 'history' | 'ghosts' | 'harry_potter' | 'nature' | 'food' | 'literature';
-  
+export type Theme = 'nature' | 'dark-history' | 'old-and-new-town';
+
 export interface ThemeDetail {
   id: Theme;
   label: string;
   description: string;
-  emoji: string;
-  highlights: string[];
-  duration: string;
-  bestTime: string;
+  /** Location id the walk starts from unless the visitor picks another */
+  start: string;
 }
 
 export interface Location {
@@ -17,14 +15,25 @@ export interface Location {
   lng: number;
   description: string;
   themes: Theme[];
+  indoor?: boolean;
+  /** Set for places with opening hours, so visitors can check them */
+  website?: string;
 }
 
 export interface TourPreferences {
-  startPoint: string;
+  startPoint?: string;
   theme: Theme;
   durationHours: number;
   pace: 'relaxed' | 'moderate' | 'brisk';
   date: string;
+}
+
+export interface Weather {
+  available: boolean;
+  summary: string;
+  wet?: boolean;
+  /** Edinburgh local time, HH:MM */
+  sunset?: string;
 }
 
 export interface ItineraryItem {
@@ -35,13 +44,12 @@ export interface ItineraryItem {
 }
 
 export interface Tour {
-  id: string;
   itinerary: ItineraryItem[];
   totalDistanceKm: number;
   totalDurationMin: number;
   theme: Theme;
   date: string;
-  weather: { available: boolean; summary: string };
+  weather: Weather;
   crowds: string;
   tipsAvailable: boolean;
 }

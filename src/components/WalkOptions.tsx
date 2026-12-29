@@ -1,0 +1,105 @@
+import React from 'react';
+import type { Theme, TourPreferences } from '../types';
+import { EDINBURGH_LOCATIONS, THEMES } from '../data/mockData';
+import { today } from '../utils/pickTheme';
+import { Label } from '@/components/ui/label';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+
+export type Options = Omit<TourPreferences, 'theme'>;
+
+interface WalkOptionsProps {
+  options: Options;
+  onChange: (options: Options) => void;
+  /** Undefined while the forecast is loading */
+  theme?: Theme;
+  onThemeChange: (theme: Theme) => void;
+}
+
+export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, theme, onThemeChange }) => (
+  <section aria-labelledby="options" className="space-y-5 border-t border-input pt-6">
+    <h2 id="options" className="text-xl font-bold">Make it yours</h2>
+    <div className="grid gap-5 sm:grid-cols-2">
+      <div className="space-y-2 sm:col-span-2">
+        <span id="theme-label" className="block leading-none font-medium">Theme</span>
+        <ToggleGroup
+          aria-labelledby="theme-label"
+          variant="outline"
+          className="flex-wrap"
+          value={theme ? [theme] : []}
+          onValueChange={([next]) => {
+            if (next) onThemeChange(next as Theme);
+          }}
+        >
+          {THEMES.map(({ id, label }) => (
+            <ToggleGroupItem key={id} value={id}>{label}</ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="duration" className="text-base">Time you have</Label>
+        <NativeSelect
+          id="duration"
+          className="w-full"
+          value={options.durationHours}
+          onChange={(e) => onChange({ ...options, durationHours: Number(e.target.value) })}
+        >
+          {[1, 2, 3, 4, 6].map((h) => (
+            <NativeSelectOption key={h} value={h}>
+              {h} {h === 1 ? 'hour' : 'hours'}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="date" className="text-base">Date</Label>
+        <input
+          id="date"
+          type="date"
+          required
+          min={today()}
+          value={options.date}
+          onChange={(e) => {
+            if (e.target.value >= today()) onChange({ ...options, date: e.target.value });
+          }}
+          className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+      </div>
+
+      <div className="space-y-2 sm:col-span-2">
+        <Label htmlFor="start" className="text-base">Start from</Label>
+        <NativeSelect
+          id="start"
+          className="w-full"
+          value={options.startPoint ?? ''}
+          onChange={(e) => onChange({ ...options, startPoint: e.target.value || undefined })}
+        >
+          <NativeSelectOption value="">Best place for this walk</NativeSelectOption>
+          {EDINBURGH_LOCATIONS.map((location) => (
+            <NativeSelectOption key={location.id} value={location.id}>
+              {location.name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
+
+      <div className="space-y-2 sm:col-span-2">
+        <span id="pace-label" className="block leading-none font-medium">Pace</span>
+        <ToggleGroup
+          aria-labelledby="pace-label"
+          variant="outline"
+          value={[options.pace]}
+          onValueChange={([pace]) => {
+            if (pace) onChange({ ...options, pace: pace as Options['pace'] });
+          }}
+        >
+          <ToggleGroupItem value="relaxed">Relaxed</ToggleGroupItem>
+          <ToggleGroupItem value="moderate">Moderate</ToggleGroupItem>
+          <ToggleGroupItem value="brisk">Brisk</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+    </div>
+  </section>
+);

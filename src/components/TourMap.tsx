@@ -4,94 +4,61 @@ import type { Tour } from '../types';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Fix for default marker icons in Leaflet with React
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-
-delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconUrl: markerIcon,
-  iconRetinaUrl: markerIcon2x,
-  shadowUrl: markerShadow,
-});
-
-// Create custom icon using SVG with theme colors
-// z-[201] on the number: Leaflet's CSS gives map SVGs z-index 200, which would hide it
-const createCustomIcon = (number: number) => {
-  return new L.DivIcon({
-    html: `
-      <div class="relative flex items-center justify-center">
-        <svg width="32" height="42" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M16 0C7.16344 0 0 7.16344 0 16C0 28 16 42 16 42C16 42 32 28 32 16C32 7.16344 24.8366 0 16 0Z" fill="#1b365d"/>
-          <circle cx="16" cy="16" r="12" fill="white"/>
-        </svg>
-        <span class="absolute z-[201] top-[8px] left-0 right-0 text-center font-serif font-black text-xs text-[#1b365d]">${number}</span>
-      </div>
-    `,
-    className: '',
-    iconSize: [32, 42],
-    iconAnchor: [16, 42],
-    popupAnchor: [0, -40],
+const createPin = (number: number) =>
+  new L.DivIcon({
+    html: String(number),
+    className: 'map-pin',
+    iconSize: [34, 34],
+    popupAnchor: [0, -14],
   });
-};
 
-interface TourMapProps {
-  tour: Tour;
-  onRouteFetched?: (distanceKm: number) => void;
-}
+type Point = [number, number];
 
-// Component to auto-zoom map to show all markers
-const MapBounds: React.FC<{ tour: Tour }> = ({ tour }) => {
+// Keeps every stop in view
+const MapBounds: React.FC<{ points: Point[] }> = ({ points }) => {
   const map = useMap();
   React.useEffect(() => {
-    if (tour.itinerary.length > 0) {
-      const bounds = L.latLngBounds(tour.itinerary.map(item => [item.location.lat, item.location.lng]));
-      map.fitBounds(bounds, { padding: [50, 50] });
+    if (points.length > 0) {
+      map.fitBounds(L.latLngBounds(points), { padding: [50, 50], animate: false });
     }
-  }, [tour, map]);
+  }, [points, map]);
   return null;
 };
 
-export const TourMap: React.FC<TourMapProps> = ({ tour }) => {
-  const straightPositions = tour.itinerary.map(item => [item.location.lat, item.location.lng] as [number, number]);
+export const TourMap: React.FC<{ stops: Tour['itinerary'] }> = ({ stops }) => {
+  // Tips replace the stop objects but not the places, so key on the ids to keep the visitor's zoom
+  const routeKey = stops.map((stop) => stop.location.id).join();
+  const points = React.useMemo(
+    () => stops.map((stop): Point => [stop.location.lat, stop.location.lng]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [routeKey],
+  );
 
   return (
-    <div className="h-full w-full lg:rounded-none overflow-hidden lg:shadow-none lg:border-none relative bg-stone-100">
-      <MapContainer
-        center={[55.9486, -3.1999]}
-        zoom={14}
-        scrollWheelZoom={false}
-        className="h-full w-full"
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        {tour.itinerary.map((item, index) => (
-          <Marker 
-            key={item.location.id} 
-            position={[item.location.lat, item.location.lng]}
-            icon={createCustomIcon(index + 1)}
-          >
-            <Popup>
-              <div className="font-serif p-1">
-                <div className="font-black text-royal-blue text-lg mb-1 leading-tight">
-                  <span className="text-thistle-purple mr-1">{index + 1}.</span> {item.location.name}
-                </div>
-                <div className="text-sm text-slate-700 italic border-t border-stone-200 pt-2 mt-1">{item.location.description}</div>
-              </div>
-            </Popup>
-          </Marker>
-        ))}
-        {straightPositions.length > 1 && (
-          <Polyline
-            positions={straightPositions}
-            pathOptions={{ color: '#7d5a94', weight: 3, dashArray: '8, 8', opacity: 0.8 }}
-          />
-        )}
-        <MapBounds tour={tour} />
-      </MapContainer>
-    </div>
+    <MapContainer center={[55.9486, -3.1999]} zoom={14} scrollWheelZoom={false}>
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+      />
+      <Polyline
+        key={routeKey}
+        positions={points}
+        pathOptions={{ color: '#25343d', weight: 4, className: 'route-line' }}
+      />
+      {stops.map(({ location }, index) => (
+        <Marker
+          key={location.id}
+          position={[location.lat, location.lng]}
+          icon={createPin(index + 1)}
+          title={location.name}
+        >
+          <Popup>
+            <strong className="block text-base">{location.name}</strong>
+            {location.description}
+          </Popup>
+        </Marker>
+      ))}
+      <MapBounds points={points} />
+    </MapContainer>
   );
 };

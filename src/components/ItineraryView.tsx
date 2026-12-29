@@ -1,136 +1,54 @@
 import React from 'react';
 import type { Tour } from '../types';
-import { Clock, Map as MapIcon, Cloud, Users, Calendar } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { formatDuration } from '../utils/format';
 
 interface ItineraryViewProps {
   tour: Tour;
+  tipsLoading: boolean;
 }
 
-export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour }) => {
-  const formatDuration = (mins: number) => {
-    if (mins < 60) return `${mins} mins`;
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return m > 0 ? `${h}h ${m}m` : `${h}h`;
-  };
+export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading }) => (
+  <div>
+    <p role="status" className="min-h-6 text-muted-foreground">
+      {tipsLoading
+        ? 'Adding tips for each stop…'
+        : tour.tipsAvailable
+          ? 'Tips are written by AI from the forecast and crowd estimate.'
+          : "AI tips aren't available for this walk. Your route is not affected."}
+    </p>
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-GB', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      timeZone: 'UTC',
-    });
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-royal-blue p-4 rounded-lg border border-royal-blue shadow-md gap-y-3">
-          <div className="flex items-center gap-2 text-stone border-b sm:border-b-0 border-stone/20 pb-2 sm:pb-0">
-            <Calendar size={18} className="text-gold" />
-            <span className="font-bold text-sm tracking-wide uppercase">{formatDate(tour.date)}</span>
-          </div>
-          <div className="flex items-center justify-between sm:justify-end gap-4 md:gap-6">
-            <div className="flex items-center gap-2 text-stone">
-              <Clock size={16} className="text-gold" />
-              <span className="font-bold text-[11px] md:text-sm tracking-wide">~{formatDuration(tour.totalDurationMin)}</span>
-            </div>
-            <div className="flex items-center gap-2 text-stone">
-              <MapIcon size={16} className="text-gold" />
-              <span className="font-bold text-[11px] md:text-sm tracking-wide">{tour.totalDistanceKm} KM</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-4 bg-stone-100 p-5 rounded-xl border border-royal-blue/10 shadow-sm">
-              <div className="flex items-center gap-3 text-royal-blue">
-                <Cloud size={20} className="text-thistle-purple shrink-0" />
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-royal-blue/50">Forecast</span>
-                  <span className="font-bold text-sm uppercase tracking-wider">{tour.weather.summary}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 text-royal-blue text-right">
-                <div className="flex flex-col items-end">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-royal-blue/50">Crowd Estimate</span>
-                  <span className="font-bold text-sm uppercase tracking-wider">{tour.crowds}</span>
-                </div>
-                <Users size={20} className="text-thistle-purple shrink-0" />
-              </div>
-          </div>
-          <p className="text-xs text-slate-600">
-            Crowds are estimated from the season and weekday, not live data.
-            {tour.weather.available && (
-              <> Weather data by <a href="https://open-meteo.com/" className="underline">Open-Meteo.com</a>.</>
-            )}
-          </p>
-          {!tour.tipsAvailable && (
-            <p role="status" className="text-sm font-medium text-royal-blue bg-gold/10 border border-gold/40 rounded-lg p-3">
-              AI tips aren't available for this tour. Your route is not affected.
-            </p>
+    <ol className="mt-6">
+      {tour.itinerary.map(({ location, estimatedTimeMin, weatherAdvice, crowdAdvice }, index) => (
+        <li key={location.id} className="relative flex gap-4 pb-8 last:pb-0 sm:gap-5">
+          {index < tour.itinerary.length - 1 && (
+            <span aria-hidden="true" className="absolute top-9 bottom-0 left-4 w-0.5 bg-foreground" />
           )}
-        </div>
-      </div>
-
-      <div className="relative">
-        <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-stone-300" />
-        
-        <div className="space-y-10 md:space-y-12">
-          {tour.itinerary.map((item, index) => (
-            <motion.div
-              key={item.location.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.1 }}
-              className="relative flex gap-4 sm:gap-8 itinerary-card"
-            >
-              <div className="z-10 flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-royal-blue border-4 border-stone flex items-center justify-center font-serif font-black text-stone shadow-lg text-sm sm:text-base">
-                {index + 1}
-              </div>
-              
-              <div className="flex-grow pt-1 pb-4 border-b border-stone-200">
-                <h3 className="text-xl sm:text-2xl font-serif font-black text-royal-blue flex items-center gap-2 mb-1">
-                  {item.location.name}
-                </h3>
-                <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-black text-thistle-purple mb-3 uppercase tracking-widest">
-                  <Clock size={12} />
-                  <span>{formatDuration(item.estimatedTimeMin)} duration</span>
-                </div>
-                <p className="text-slate-700 text-sm sm:text-base leading-relaxed mb-6 font-medium italic">{item.location.description}</p>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                  {item.weatherAdvice && (
-                    <div className="flex flex-col gap-2 p-4 rounded-lg bg-royal-blue/5 border border-royal-blue/10 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-bold text-royal-blue uppercase tracking-wider">
-                        <Cloud size={14} className="text-thistle-purple" />
-                        <span>Weather Insight</span>
-                      </div>
-                      <p className="text-slate-800 text-sm leading-relaxed font-medium">
-                        {item.weatherAdvice}
-                      </p>
-                    </div>
-                  )}
-                  {item.crowdAdvice && (
-                    <div className="flex flex-col gap-2 p-4 rounded-lg bg-royal-blue/5 border border-royal-blue/10 shadow-sm">
-                      <div className="flex items-center gap-2 text-xs font-bold text-royal-blue uppercase tracking-wider">
-                        <Users size={14} className="text-thistle-purple" />
-                        <span>Crowd Insight</span>
-                      </div>
-                      <p className="text-slate-800 text-sm leading-relaxed font-medium">
-                        {item.crowdAdvice}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-};
+          <span aria-hidden="true" className="map-pin size-[34px] shrink-0">
+            {index + 1}
+          </span>
+          <div className="min-w-0 space-y-1">
+            <h3 className="text-xl leading-tight font-bold">{location.name}</h3>
+            <p className="text-muted-foreground">
+              About {formatDuration(estimatedTimeMin)}
+              {location.indoor && ', indoors'}
+            </p>
+            <p>{location.description}</p>
+            {location.website && (
+              <p>
+                <a href={location.website} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                  Check opening times<span className="sr-only"> for {location.name} (opens in a new tab)</span>
+                </a>
+              </p>
+            )}
+            {(weatherAdvice || crowdAdvice) && (
+              <ul className="mt-3 space-y-1 border-l-4 border-secondary pl-3">
+                {weatherAdvice && <li>{weatherAdvice}</li>}
+                {crowdAdvice && <li>{crowdAdvice}</li>}
+              </ul>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+);

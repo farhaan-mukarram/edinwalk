@@ -1,6 +1,6 @@
-import { EDINBURGH_LOCATIONS } from "../data/mockData";
-import type { Location, Tour, TourPreferences } from "../types";
-import { estimateCrowds, getWeather } from "./conditions";
+import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
+import type { Location, Tour, TourPreferences, Weather } from "../types";
+import { estimateCrowds } from "./conditions";
 
 const PACE = {
   relaxed: { avgVisit: 60, walkingKmh: 3 },
@@ -29,23 +29,15 @@ const getDistance = (
 
 // shortcut: straight-line, nearest-stop-first and can overrun short tours, replace with planRoute() in Phase 2
 const getRoute = (preferences: TourPreferences) => {
-  let filteredLocations = EDINBURGH_LOCATIONS.filter((loc) =>
-    loc.themes.includes(preferences.theme),
-  );
-
-  if (filteredLocations.length < 3) {
-    const historyLocs = EDINBURGH_LOCATIONS.filter(
-      (loc) =>
-        loc.themes.includes("history") && !filteredLocations.includes(loc),
-    );
-    filteredLocations = [...filteredLocations, ...historyLocs].slice(0, 5);
-  }
-
+  const startId =
+    preferences.startPoint ??
+    THEMES.find((theme) => theme.id === preferences.theme)?.start;
   const startLocation =
-    EDINBURGH_LOCATIONS.find((loc) => loc.id === preferences.startPoint) ||
+    EDINBURGH_LOCATIONS.find((loc) => loc.id === startId) ||
     EDINBURGH_LOCATIONS[0];
-  const unvisited = filteredLocations.filter(
-    (loc) => loc.id !== startLocation.id,
+  const unvisited = EDINBURGH_LOCATIONS.filter(
+    (loc) =>
+      loc.themes.includes(preferences.theme) && loc.id !== startLocation.id,
   );
   const stops: Location[] = [startLocation];
 
@@ -84,23 +76,11 @@ const getRoute = (preferences: TourPreferences) => {
   return { stops, totalDistance };
 };
 
-export const generateTour = async (
+export const buildTour = (
   preferences: TourPreferences,
-): Promise<Tour> => {
+  weather: Weather,
+): Tour => {
   const { stops, totalDistance } = getRoute(preferences);
-  const crowds = estimateCrowds(preferences.date);
-  const weather = await getWeather(preferences.date);
-
-  // Development only: a production build drops this branch, so the API key never ships.
-  const tips = import.meta.env.DEV
-    ? await import("./tips")
-        .then(({ getTips }) => getTips(preferences, stops, weather, crowds))
-        .catch((error) => {
-          console.error("AI tips failed, returning the route without them:", error);
-          return null;
-        })
-    : null;
-
   const walkingMin =
     (totalDistance / PACE[preferences.pace].walkingKmh) * 60;
   const visitMin = Math.max(
@@ -109,24 +89,48 @@ export const generateTour = async (
   );
 
   return {
-    id: Math.random().toString(36).substring(2, 11),
-    itinerary: stops.map((location) => {
-      const tip = tips?.get(location.id);
-      return {
-        location,
-        estimatedTimeMin: visitMin,
-        weatherAdvice: weather.available
-          ? (tip?.weatherAdvice ?? undefined)
-          : undefined,
-        crowdAdvice: tip?.crowdAdvice,
-      };
-    }),
+    itinerary: stops.map((location) => ({
+      location,
+      estimatedTimeMin: visitMin,
+    })),
     totalDistanceKm: Number(totalDistance.toFixed(2)),
     totalDurationMin: Math.round(visitMin * stops.length + walkingMin),
     theme: preferences.theme,
     date: preferences.date,
     weather,
-    crowds,
-    tipsAvailable: tips !== null,
+    crowds: estimateCrowds(preferences.date),
+    tipsAvailable: false,
   };
+};
+
+/** Returns the tour with AI tips, or unchanged if they aren't available. */
+export const addTips = async (
+  tour: Tour,
+  preferences: TourPreferences,
+): Promise<Tour> => {
+  // Development only: a production build drops this branch, so the API key never ships.
+  if (import.meta.env.DEV) {
+    try {
+      const { getTips } = await import("./tips");
+      const stops = tour.itinerary.map((item) => item.location);
+      const tips = await getTips(preferences, stops, tour.weather, tour.crowds);
+      return {
+        ...tour,
+        tipsAvailable: true,
+        itinerary: tour.itinerary.map((item) => {
+          const tip = tips.get(item.location.id);
+          return {
+            ...item,
+            weatherAdvice: tour.weather.available
+              ? (tip?.weatherAdvice ?? undefined)
+              : undefined,
+            crowdAdvice: tip?.crowdAdvice,
+          };
+        }),
+      };
+    } catch (error) {
+      console.error("AI tips failed, returning the route without them:", error);
+    }
+  }
+  return tour;
 };

@@ -1,8 +1,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import type { Location, TourPreferences } from "../types";
-import type { Weather } from "./conditions";
+import type { Location, TourPreferences, Weather } from "../types";
 
 const tipsSchema = z.object({
   stops: z.array(

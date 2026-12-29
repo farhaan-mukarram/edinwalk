@@ -1,183 +1,156 @@
 import React from "react";
-import { TourForm } from "./components/TourForm";
-import { TourMap } from "./components/TourMap";
-import { ItineraryView } from "./components/ItineraryView";
 import { About } from "./components/About";
-import { LoadingScreen } from "./components/LoadingScreen";
-import type { Tour, TourPreferences } from "./types";
-import { generateTour } from "./utils/tourGenerator";
-import { Compass, Info } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { ItineraryView } from "./components/ItineraryView";
+import { TourMap } from "./components/TourMap";
+import { WalkOptions, type Options } from "./components/WalkOptions";
+import { THEMES } from "./data/mockData";
+import type { Theme, Tour, Weather } from "./types";
+import { getWeather } from "./utils/conditions";
+import { formatDate, formatDuration } from "./utils/format";
+import { defaultDate, pickTheme, today } from "./utils/pickTheme";
+import { addTips, buildTour } from "./utils/tourGenerator";
+import { Button } from "@/components/ui/button";
+
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 function App() {
-  const [view, setView] = React.useState<"form" | "about" | "result">("form");
-  const [tour, setTour] = React.useState<Tour | null>(null);
-  const [isGenerating, setIsGenerating] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [lastPrefs, setLastPrefs] = React.useState<TourPreferences | null>(null);
+  const [view, setView] = React.useState<"pick" | "walk" | "about">("pick");
+  const [options, setOptions] = React.useState<Options>(() => ({
+    durationHours: 2,
+    pace: "moderate",
+    date: defaultDate(),
+  }));
+  const [forecast, setForecast] = React.useState<{ date: string; weather: Weather } | null>(null);
+  const [chosen, setChosen] = React.useState<Theme | null>(null); // null means our pick
+  const [tips, setTips] = React.useState<{ for: Tour; result: Tour | null } | null>(null);
 
-  const handleGenerate = async (prefs: TourPreferences) => {
-    setLastPrefs(prefs);
-    setError(null);
-    setIsGenerating(true);
-    setView("form"); // Keep form view for loading overlay if needed, or switch to loading
+  const { date } = options;
+  React.useEffect(() => {
+    let stale = false;
+    getWeather(date).then((weather) => {
+      if (!stale) setForecast({ date, weather });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [date]);
 
-    try {
-      const newTour = await generateTour(prefs);
-      setTour(newTour);
-      setView("result");
-    } catch (error) {
-      console.error("Failed to generate tour:", error);
-      setError("We couldn't create your tour. Please try again.");
-    } finally {
-      setIsGenerating(false);
-    }
+  const plan = React.useMemo(() => {
+    if (forecast?.date !== options.date) return null;
+    const pick = pickTheme(forecast.weather, options.date, options.durationHours);
+    const preferences = { ...options, theme: chosen ?? pick.theme };
+    return {
+      preferences,
+      pick,
+      theme: THEMES.find((t) => t.id === preferences.theme)!,
+      tour: buildTour(preferences, forecast.weather),
+    };
+  }, [forecast, options, chosen]);
+
+  const planTips = tips && tips.for === plan?.tour ? tips : null;
+  const tour = planTips?.result ?? plan?.tour;
+
+  const startWalk = async () => {
+    if (!plan) return;
+    setView("walk");
+    if (planTips) return;
+    setTips({ for: plan.tour, result: null });
+    const result = await addTips(plan.tour, plan.preferences);
+    setTips((current) => (current?.for === plan.tour ? { for: plan.tour, result } : current));
   };
 
-  const handleNewTour = () => {
-    setTour(null);
-    setView("form");
-  };
+  const day = options.date === today() ? "Today" : formatDate(options.date);
 
   return (
-    <div className="min-h-screen bg-stone font-sans text-royal-blue flex flex-col">
-      {/* Header */}
-      <header className="bg-white border-b border-stone-200 sticky top-0 z-50 shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={handleNewTour}>
-            <div className="bg-royal-blue p-2 rounded text-stone">
-              <Compass size={24} />
-            </div>
-            <h1 className="text-2xl font-serif font-bold text-royal-blue tracking-tight">
-              EdinGuide AI
-            </h1>
-          </div>
-          <nav className="flex items-center gap-4 md:gap-8 text-xs md:text-sm font-semibold uppercase tracking-wider text-slate-600">
+    <div className="flex min-h-svh flex-col">
+      <header className="z-10 flex h-16 items-center justify-between bg-foreground px-5 text-background sm:px-8 lg:sticky lg:top-0">
+        <span className="text-xl font-extrabold">EdinGuide AI</span>
+        <nav className="flex gap-6">
+          {([["pick", "Your walk"], ["about", "About"]] as const).map(([id, label]) => (
             <button
-              onClick={() => setView("form")}
-              className={`hover:text-royal-blue transition-colors relative pb-1 ${view === "form" ? "text-royal-blue after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-royal-blue" : ""}`}
+              key={id}
+              onClick={() => setView(id)}
+              aria-current={(view === "about") === (id === "about") ? "page" : undefined}
+              className="py-2 font-semibold underline-offset-8 outline-offset-4 outline-background hover:underline aria-[current=page]:underline aria-[current=page]:decoration-primary aria-[current=page]:decoration-3"
             >
-              Tours
+              {label}
             </button>
-            <button
-              onClick={() => setView("about")}
-              className={`hover:text-royal-blue transition-colors relative pb-1 ${view === "about" ? "text-royal-blue after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-royal-blue" : ""}`}
-            >
-              About
-            </button>
-          </nav>
-        </div>
+          ))}
+        </nav>
       </header>
 
-      <main className="flex-grow">
-        <AnimatePresence mode="wait">
-          {view === "about" ? (
-            <motion.div
-              key="about"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              className="max-w-4xl mx-auto px-4 py-12"
-            >
-              <About />
-            </motion.div>
-          ) : view === "form" ? (
-            <motion.div
-              key="form"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="max-w-3xl mx-auto px-4 py-12 space-y-8"
-            >
-              <div className="text-center space-y-4 md:space-y-6 mb-8 md:mb-12 px-2">
-                <h2 className="text-4xl sm:text-5xl md:text-7xl font-serif font-black tracking-tight leading-tight text-royal-blue">
-                  Discover <span className="italic text-thistle-purple underline decoration-gold/30">Edinburgh</span> <br />
-                  with AI precision.
-                </h2>
-                <p className="text-lg md:text-xl text-slate-700 leading-relaxed max-w-2xl mx-auto font-medium">
-                  Choose your vibe, and let our AI craft a personalised walking
-                  tour through the historic streets of Scotland's capital.
-                </p>
-              </div>
-
-              <div className="relative">
-                <TourForm onGenerate={handleGenerate} />
-                
-                {isGenerating && (
-                  <LoadingScreen theme={lastPrefs?.theme || 'history'} />
-                )}
-              </div>
-
-              {error && (
-                <p role="alert" className="bg-red-50 text-red-800 border border-red-200 rounded-xl p-4 text-center font-medium">
-                  {error}
-                </p>
-              )}
-
-              <div className="bg-white p-6 rounded-xl border border-royal-blue/10 shadow-sm flex gap-4 items-start max-w-2xl mx-auto">
-                <Info className="text-thistle-purple shrink-0 mt-1" size={24} />
-                <p className="text-royal-blue/80 italic leading-relaxed font-serif text-lg">
-                  We plan your route around your theme, time and pace, and check
-                  the weather forecast for your date.
-                </p>
-              </div>
-            </motion.div>
-          ) : (
-            tour && (
-              <motion.div
-                key="result"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 1.05 }}
-                className="w-full h-full flex flex-col lg:flex-row min-h-[calc(100vh-73px)]"
-              >
-                {/* Left side: Map - Fixed height on mobile, full on desktop */}
-                <div className="w-full lg:w-1/2 h-[50vh] lg:h-[calc(100vh-73.5px)] lg:sticky lg:top-[73.5px] z-10 lg:z-0">
-                  <TourMap 
-                    tour={tour} 
-                  />
-                </div>
-
-                {/* Right side: Itinerary - Scrollable */}
-                <div className="w-full lg:w-1/2 bg-white p-5 sm:p-8 md:p-12 lg:h-[calc(100vh-73.5px)] overflow-y-auto">
-                  <div className="max-w-2xl mx-auto space-y-8">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-6 md:pb-8">
-                      <div className="space-y-2">
-                        <span className="px-3 py-1 bg-thistle-purple text-stone rounded text-xs font-bold uppercase tracking-widest">
-                          {tour.theme.replace("_", " ")}
-                        </span>
-                        <h3 className="text-4xl font-serif font-black text-royal-blue">Your Custom Itinerary</h3>
-                      </div>
-                      <button 
-                        onClick={handleNewTour}
-                        className="px-6 py-3 bg-royal-blue text-stone rounded-lg font-bold hover:bg-royal-blue/90 transition-all text-sm whitespace-nowrap"
-                      >
-                        New Tour
-                      </button>
-                    </div>
-
-                    <ItineraryView tour={tour} />
-                  </div>
-                </div>
-              </motion.div>
-            )
-          )}
-        </AnimatePresence>
-      </main>
-
-      {/* Footer - Only show on form and about pages */}
-      {(view === "form" || view === "about") && (
-        <footer className="bg-royal-blue text-stone py-16">
-          <div className="max-w-6xl mx-auto px-4 text-center space-y-6">
-            <div className="flex items-center justify-center gap-2 opacity-80">
-              <Compass size={24} className="text-gold" />
-              <span className="font-serif text-2xl font-bold tracking-tight">EdinGuide AI</span>
-            </div>
-            <p className="text-sm text-stone/60 font-medium uppercase tracking-widest">
-              Built for the modern traveler. Explore Scotland responsibly.
-            </p>
+      {view === "about" ? (
+        <main>
+          <About />
+        </main>
+      ) : (
+        <main className="grid flex-1 lg:grid-cols-[minmax(26rem,5fr)_7fr]">
+          <div className="h-[34svh] lg:sticky lg:top-16 lg:order-last lg:h-[calc(100svh-4rem)]">
+            <TourMap stops={tour?.itinerary ?? []} />
           </div>
-        </footer>
+
+          <div className="px-5 py-8 sm:px-8 lg:px-10 lg:py-12">
+            <div className="max-w-xl space-y-6">
+              {!plan || !tour ? (
+                // Same height as a loaded walk, so the form below stays put
+                <p role="status" className="min-h-[23.4rem] text-lg">Checking the forecast…</p>
+              ) : (
+                <>
+                  <div className="space-y-3" aria-live="polite">
+                    <p className="text-lg font-semibold">{day}</p>
+                    <h1
+                      key={view}
+                      ref={view === "walk" ? focusOnMount : undefined}
+                      tabIndex={-1}
+                      className="text-4xl leading-[1.05] font-extrabold tracking-tight outline-none sm:text-6xl"
+                    >
+                      {plan.theme.label}
+                    </h1>
+                    <p className="text-xl leading-snug">
+                      {plan.theme.id === plan.pick.theme ? plan.pick.reason : plan.theme.description}
+                    </p>
+                  </div>
+
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
+                    <dt className="text-muted-foreground">Walk</dt>
+                    <dd>
+                      {tour.itinerary.length} stops, about {formatDuration(tour.totalDurationMin)}, at
+                      least {tour.totalDistanceKm} km
+                    </dd>
+                    <dt className="text-muted-foreground">Start</dt>
+                    <dd>{tour.itinerary[0].location.name}</dd>
+                    <dt className="text-muted-foreground">Weather</dt>
+                    <dd>{tour.weather.summary}</dd>
+                    <dt className="text-muted-foreground">Crowds</dt>
+                    <dd>{tour.crowds} (our estimate)</dd>
+                  </dl>
+
+                  {view === "walk" ? (
+                    <>
+                      <ItineraryView
+                        tour={tour}
+                        tipsLoading={planTips !== null && planTips.result === null}
+                      />
+                      <Button variant="outline" onClick={() => setView("pick")}>
+                        Change this walk
+                      </Button>
+                    </>
+                  ) : (
+                    <Button size="lg" onClick={startWalk}>Start this walk</Button>
+                  )}
+                </>
+              )}
+              {view === "pick" && (
+                <WalkOptions
+                  options={options}
+                  onChange={setOptions}
+                  theme={plan?.theme.id}
+                  onThemeChange={setChosen}
+                />
+              )}
+            </div>
+          </div>
+        </main>
       )}
     </div>
   );
