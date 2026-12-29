@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Tour } from '../types';
 import { formatDuration } from '../utils/format';
+import { Photo, PhotoCredit } from './Photo';
 
 interface ItineraryViewProps {
   tour: Tour;
@@ -26,12 +27,18 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading 
           <span aria-hidden="true" className="map-pin size-[34px] shrink-0">
             {index + 1}
           </span>
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <h3 className="text-xl leading-tight font-bold">{location.name}</h3>
             <p className="text-muted-foreground">
               About {formatDuration(estimatedTimeMin)}
               {location.indoor && ', indoors'}
             </p>
+            <figure className="py-2">
+              <Photo id={location.id} />
+              <figcaption className="mt-1 text-sm text-muted-foreground">
+                <PhotoCredit id={location.id} />
+              </figcaption>
+            </figure>
             <p>{location.description}</p>
             {location.website && (
               <p>

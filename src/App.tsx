@@ -1,6 +1,8 @@
 import React from "react";
 import { About } from "./components/About";
 import { ItineraryView } from "./components/ItineraryView";
+import { Photo } from "./components/Photo";
+import { ShareButton } from "./components/ShareButton";
 import { TourMap } from "./components/TourMap";
 import { WalkOptions, type Options } from "./components/WalkOptions";
 import { THEMES } from "./data/mockData";
@@ -8,21 +10,25 @@ import type { Theme, Tour, Weather } from "./types";
 import { getWeather } from "./utils/conditions";
 import { formatDate, formatDuration } from "./utils/format";
 import { defaultDate, pickTheme, today } from "./utils/pickTheme";
+import { fromQuery, toQuery } from "./utils/share";
 import { addTips, buildTour } from "./utils/tourGenerator";
 import { Button } from "@/components/ui/button";
 
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 function App() {
-  const [view, setView] = React.useState<"pick" | "walk" | "about">("pick");
+  const [shared] = React.useState(() => fromQuery(window.location.search, today()));
+  const [view, setView] = React.useState<"pick" | "walk" | "about">(shared ? "walk" : "pick");
   const [options, setOptions] = React.useState<Options>(() => ({
-    durationHours: 2,
-    pace: "moderate",
-    date: defaultDate(),
+    durationHours: shared?.durationHours ?? 2,
+    pace: shared?.pace ?? "moderate",
+    date: shared?.date ?? defaultDate(),
+    startPoint: shared?.startPoint,
   }));
   const [forecast, setForecast] = React.useState<{ date: string; weather: Weather } | null>(null);
-  const [chosen, setChosen] = React.useState<Theme | null>(null); // null means our pick
-  const [tips, setTips] = React.useState<{ for: Tour; result: Tour | null } | null>(null);
+  const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? null); // null means our pick
+  const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(null);
+  const tipsRequested = React.useRef<Tour | null>(null);
 
   const { date } = options;
   React.useEffect(() => {
@@ -36,30 +42,43 @@ function App() {
   }, [date]);
 
   const plan = React.useMemo(() => {
-    if (forecast?.date !== options.date) return null;
-    const pick = pickTheme(forecast.weather, options.date, options.durationHours);
-    const preferences = { ...options, theme: chosen ?? pick.theme };
+    if (!forecast) return null;
+    // After a date change, keep the current walk on screen until the new forecast arrives
+    const { date, weather } = forecast;
+    const pick = pickTheme(weather, date, options.durationHours);
+    const preferences = { ...options, date, theme: chosen ?? pick.theme };
     return {
       preferences,
       pick,
       theme: THEMES.find((t) => t.id === preferences.theme)!,
-      tour: buildTour(preferences, forecast.weather),
+      tour: buildTour(preferences, weather),
     };
   }, [forecast, options, chosen]);
 
   const planTips = tips && tips.for === plan?.tour ? tips : null;
   const tour = planTips?.result ?? plan?.tour;
 
-  const startWalk = async () => {
-    if (!plan) return;
-    setView("walk");
-    if (planTips) return;
-    setTips({ for: plan.tour, result: null });
-    const result = await addTips(plan.tour, plan.preferences);
-    setTips((current) => (current?.for === plan.tour ? { for: plan.tour, result } : current));
-  };
+  // Tips cost money, so fetch them only once a walk is started or opened from a link
+  React.useEffect(() => {
+    if (view !== "walk" || !plan || tipsRequested.current === plan.tour) return;
+    tipsRequested.current = plan.tour;
+    addTips(plan.tour, plan.preferences).then((result) => {
+      if (tipsRequested.current === plan.tour) setTips({ for: plan.tour, result });
+    });
+  }, [view, plan]);
 
-  const day = options.date === today() ? "Today" : formatDate(options.date);
+  // A started walk lives in the address, so it can be shared, bookmarked and refreshed
+  React.useEffect(() => {
+    if (view === "walk" && !plan) return;
+    window.history.replaceState(
+      null,
+      "",
+      view === "walk" && plan ? toQuery(plan.preferences) : window.location.pathname,
+    );
+  }, [view, plan]);
+
+  const day =
+    forecast?.date !== date ? "Checking the forecast…" : date === today() ? "Today" : formatDate(date);
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -92,8 +111,7 @@ function App() {
           <div className="px-5 py-8 sm:px-8 lg:px-10 lg:py-12">
             <div className="max-w-xl space-y-6">
               {!plan || !tour ? (
-                // Same height as a loaded walk, so the form below stays put
-                <p role="status" className="min-h-[23.4rem] text-lg">Checking the forecast…</p>
+                <p role="status" className="min-h-[34.5rem] text-lg">Checking the forecast…</p>
               ) : (
                 <>
                   <div className="space-y-3" aria-live="polite">
@@ -111,6 +129,17 @@ function App() {
                     </p>
                   </div>
 
+                  {view === "pick" && (
+                    <ul className="grid grid-cols-3 gap-x-2 gap-y-3" aria-label="Stops on this walk">
+                      {tour.itinerary.map(({ location }) => (
+                        <li key={location.id} className="text-sm leading-tight font-semibold">
+                          <Photo id={location.id} className="mb-1.5" />
+                          {location.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
                   <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
                     <dt className="text-muted-foreground">Walk</dt>
                     <dd>
@@ -127,16 +156,17 @@ function App() {
 
                   {view === "walk" ? (
                     <>
+                      <ShareButton title={`${plan.theme.label} walk in Edinburgh`} />
                       <ItineraryView
                         tour={tour}
-                        tipsLoading={planTips !== null && planTips.result === null}
+                        tipsLoading={planTips === null}
                       />
                       <Button variant="outline" onClick={() => setView("pick")}>
                         Change this walk
                       </Button>
                     </>
                   ) : (
-                    <Button size="lg" onClick={startWalk}>Start this walk</Button>
+                    <Button size="lg" onClick={() => setView("walk")}>Start this walk</Button>
                   )}
                 </>
               )}

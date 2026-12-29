@@ -2,8 +2,10 @@ import { generateText } from "ai";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TourPreferences } from "../types";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
+import { PHOTOS } from "../data/photos";
 import { estimateCrowds, getWeather } from "./conditions";
 import { defaultDate, pickTheme } from "./pickTheme";
+import { fromQuery, toQuery } from "./share";
 import { addTips, buildTour } from "./tourGenerator";
 
 vi.mock("ai", async (original) => ({
@@ -131,4 +133,34 @@ test("the wet-weather walk really has indoor stops", () => {
 test("defaults to today, or tomorrow from 6pm, in Edinburgh time", () => {
   expect(defaultDate(new Date("2026-07-01T16:59:00Z"))).toBe("2026-07-01");
   expect(defaultDate(new Date("2026-07-01T17:00:00Z"))).toBe("2026-07-02");
+});
+
+test("a shared link rebuilds the same walk", () => {
+  expect(fromQuery(toQuery(prefs), "2026-12-29")).toEqual(prefs);
+  const noStart = { ...prefs, startPoint: undefined };
+  expect(fromQuery(toQuery(noStart), "2026-12-29")).toEqual(noStart);
+});
+
+test("a shared link with a past date moves to the next possible day", () => {
+  expect(fromQuery(toQuery({ ...prefs, date: "2026-01-05" }), "2026-12-29")?.date).toBe("2026-12-29");
+});
+
+test.each([
+  "",
+  "?theme=nature",
+  toQuery(prefs).replace("old-and-new-town", "ghosts"),
+  toQuery(prefs).replace("hours=3", "hours=9999"),
+  toQuery(prefs).replace("2099-06-01", "2099-02-31"),
+  toQuery(prefs).replace("edinburgh-castle", "%3Cscript%3E"),
+])("ignores a broken link: %s", (query) => {
+  expect(fromQuery(query, "2026-12-29")).toBeNull();
+});
+
+test("every place has a credited photo", () => {
+  const files = Object.keys(import.meta.glob("/public/photos/*.webp"));
+  for (const { id } of EDINBURGH_LOCATIONS) {
+    expect(files).toContain(`/public/photos/${id}.webp`);
+    expect(PHOTOS[id]?.author).toBeTruthy();
+    expect(PHOTOS[id]?.license).toBeTruthy();
+  }
 });

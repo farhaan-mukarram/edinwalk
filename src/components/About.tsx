@@ -1,5 +1,6 @@
 import React from 'react';
 import { THEMES, EDINBURGH_LOCATIONS } from '../data/mockData';
+import { PhotoCredit } from './Photo';
 
 export const About: React.FC = () => (
   <div className="mx-auto max-w-3xl space-y-12 px-5 py-12 sm:px-8">
@@ -48,6 +49,17 @@ export const About: React.FC = () => (
         Forecasts from <a className="underline" href="https://open-meteo.com/">Open-Meteo</a>. Map and
         coordinates © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
       </p>
+    </section>
+
+    <section className="space-y-4">
+      <h2 className="text-3xl font-extrabold">Photo credits</h2>
+      <ul className="space-y-1 text-muted-foreground">
+        {EDINBURGH_LOCATIONS.map((l) => (
+          <li key={l.id}>
+            {l.name}: <PhotoCredit id={l.id} />
+          </li>
+        ))}
+      </ul>
     </section>
   </div>
 );
