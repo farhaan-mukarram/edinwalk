@@ -52,7 +52,8 @@ export const timeRoute = (input: RouteInput, ids: string[]): Visit[] | null => {
 };
 
 /**
- * Finds the most valuable route that fits, and the quickest of those that tie.
+ * Finds the most valuable route that fits, and the quickest of those that tie. If they finish
+ * together because the last stop has to wait, it takes the one that gets there first.
  * Exact: for each set of stops and last stop, only the earliest finish can matter.
  */
 // shortcut: work doubles with each extra candidate, switch to a heuristic above about 16 per theme
@@ -62,22 +63,29 @@ export const planRoute = (input: RouteInput): Visit[] => {
   interface State {
     visit: Visit;
     last: number;
+    /** When we get there, before any wait */
+    ready: number;
     before?: State;
   }
   const states: (State | undefined)[] = new Array(2 ** n * n);
   let best: State | undefined;
   let bestValue = 0;
   let bestFinish = Infinity;
+  /** True if a and its tie-breaker come before b */
+  const sooner = (a: number, aReady: number, b: number, bReady: number) =>
+    a < b || (a === b && aReady < bReady);
 
   const consider = (set: number, last: number, value: number, found: Visit | null, before?: State) => {
     if (!found) return;
     const slot = set * n + last;
-    if (states[slot] && states[slot].visit.leave <= found.leave) return;
-    const state = { visit: found, last, before };
+    const ready = (before?.visit.leave ?? input.start) + found.walkMin;
+    const old = states[slot];
+    if (old && !sooner(found.leave, ready, old.visit.leave, old.ready)) return;
+    const state = { visit: found, last, ready, before };
     states[slot] = state;
     const finished = finish(stops[last], found);
     if (finished > input.end) return; // can't end here, but can still lead to another stop
-    if (value > bestValue || (value === bestValue && finished < bestFinish)) {
+    if (value > bestValue || (value === bestValue && best && sooner(finished, ready, bestFinish, best.ready))) {
       best = state;
       bestValue = value;
       bestFinish = finished;

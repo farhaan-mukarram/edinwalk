@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
+import climbs from "../data/climbs.json";
 import paths from "../data/paths.json";
 import walks from "../data/walks.json";
 import { daylight } from "./daylight";
@@ -65,7 +66,8 @@ test("never runs over time, visits a closed place, starts on a hilltop or is up 
               const weather = { available: false, summary: "" };
               const { sunrise, sunset } = daylight(date);
               const tour = buildTour({ theme, date, startTime, durationHours, pace, startPoint }, weather);
-              expect(toMinutes(tour.end) - toMinutes(startTime)).toBeLessThanOrEqual(durationHours * 60);
+              expect(toMinutes(tour.end) - toMinutes(tour.start)).toBeLessThanOrEqual(durationHours * 60);
+              expect(toMinutes(tour.start)).toBeGreaterThanOrEqual(toMinutes(startTime));
               expect(Boolean(tour.walkBack)).toBe(Boolean(tour.itinerary.at(-1)?.location.hill));
               if (tour.walkBack) expect(toMinutes(tour.end)).toBeLessThanOrEqual(sunset);
               if (!startPoint) expect(tour.itinerary[0]?.location.hill).toBeFalsy();
@@ -90,10 +92,15 @@ test.each([
   ["national-museum", "2026-12-31", [600, 900]],
   ["st-giles-cathedral", "2027-01-10", [780, 1020]], // Sunday
   ["holyroodhouse", "2027-01-05", null], // winter Tuesday
-  ["holyroodhouse", "2027-07-06", [570, 1080]], // summer Tuesday
+  ["holyroodhouse", "2027-07-06", [570, 1065]], // summer Tuesday
   ["edinburgh-castle", "2027-07-06", [570, 1080]],
   ["princes-street-gardens", "2027-01-25", [420, 1020]],
-  ["princes-street-gardens", "2027-07-06", [420, 1320]],
+  ["princes-street-gardens", "2027-07-06", [420, 1260]],
+  ["princes-street-gardens", "2026-12-25", [420, 1020]], // hours known, so no festive guess
+  ["national-gallery", "2026-12-26", null],
+  ["national-gallery", "2027-01-01", [720, 1020]],
+  ["mary-kings-close", "2027-01-05", [600, 1080]],
+  ["holyroodhouse", "2027-06-28", null], // royal closure
   ["old-calton-burial-ground", "2027-01-25", [540, 1020]],
   ["grassmarket", "2026-12-25", [0, 1440]],
 ])("%s on %s is open %j", (id, date, expected) => {
@@ -101,10 +108,76 @@ test.each([
   expect(open && [open.from, open.to]).toEqual(expected);
 });
 
-test("every pair of places has a walking distance and path", () => {
+test("every pair of places has a walking distance, path and climb", () => {
   const ids = EDINBURGH_LOCATIONS.map((l) => l.id);
-  for (const data of [walks, paths])
+  for (const data of [walks, paths, climbs])
     ids.forEach((a, i) =>
       ids.slice(i + 1).forEach((b) => expect(`${a}|${b}` in data || `${b}|${a}` in data).toBe(true)),
     );
+});
+
+test("a sunset walk arrives 20 minutes before sunset without a long wait", () => {
+  for (const date of ["2026-12-29", "2027-03-28", "2027-06-21"])
+    for (const durationHours of [1, 2, 4, 6]) {
+      const walk = { theme: "sunset", date, startTime: "10:00", durationHours, pace: "moderate" } as const;
+      const tour = buildTour(walk, { available: false, summary: "" });
+      const last = tour.itinerary.at(-1)!;
+      expect(last.location.sunsetView).toBe(true);
+      expect(toMinutes(last.arrival)).toBe(daylight(date).sunset - 20);
+      expect(last.waitMin).toBeLessThanOrEqual(20);
+      const stops = tour.itinerary.map((i) => i.location.id);
+      expect(buildTour({ ...walk, stops }, { available: false, summary: "" })).toEqual(tour);
+    }
+});
+
+test("a sunset walk is empty once it's too late to get there", () => {
+  const walk = { theme: "sunset", date: "2026-12-29", durationHours: 2, pace: "moderate" } as const;
+  const plan = (startTime: string) => buildTour({ ...walk, startTime }, { available: false, summary: "" });
+  expect(plan("15:20").itinerary.length).toBe(1);
+  expect(plan("15:40").itinerary).toEqual([]);
+});
+
+test("climbing takes longer than coming down", () => {
+  const tour = buildTour(
+    { theme: "nature", date: "2027-06-21", startTime: "10:00", durationHours: 6, pace: "moderate", startPoint: "holyroodhouse", stops: ["arthurs-seat"] },
+    { available: false, summary: "" },
+  );
+  expect(tour.itinerary[0].walkMin).toBeGreaterThan(tour.walkBack!.min + 10);
+});
+
+test("nobody arrives at the palace after its last entry", () => {
+  for (const startTime of ["15:00", "16:00", "16:20", "16:40"])
+    for (const pace of ["relaxed", "moderate", "brisk"] as const) {
+      const walk = { theme: "old-and-new-town", date: "2027-07-06", startTime, durationHours: 4, pace, startPoint: "holyroodhouse", stops: ["holyroodhouse"] } as const;
+      const tour = buildTour({ ...walk, stops: [...walk.stops] }, { available: false, summary: "" });
+      expect(tour.replanned).toBe(startTime === "16:40"); // last entry is 16:30
+      if (tour.replanned) expect(tour.itinerary.map((i) => i.location.id)).not.toContain("holyroodhouse");
+    }
+});
+
+test("when a last stop has to wait, it still takes the shorter way there", () => {
+  const minutes: Record<string, number> = { "a|b": 5, "a|z": 30, "b|z": 5 };
+  const always = { from: 0, to: 1440 };
+  const route = planRoute({
+    start: 0,
+    end: 300,
+    walkMin: (from, to) => minutes[[from, to].sort().join("|")],
+    candidates: [
+      { id: "a", visitMin: 10, value: 1, open: always },
+      { id: "b", visitMin: 10, value: 1, open: always },
+      { id: "z", visitMin: 10, value: 9, open: { from: 200, to: 210 } },
+    ],
+  });
+  expect(route.map((v) => v.id)).toEqual(["a", "b", "z"]);
+});
+
+test("a shared sunset walk is replanned if a new date leaves a long wait", () => {
+  const stops = ["edinburgh-castle", "old-calton-burial-ground", "calton-hill"];
+  const tour = buildTour(
+    { theme: "sunset", date: "2027-04-10", startTime: "10:00", durationHours: 6, pace: "moderate", stops },
+    { available: false, summary: "" },
+  );
+  expect(tour.replanned).toBe(true);
+  expect(tour.itinerary.at(-1)!.location.id).toBe("calton-hill");
+  expect(Math.max(...tour.itinerary.map((i) => i.waitMin))).toBeLessThanOrEqual(20);
 });

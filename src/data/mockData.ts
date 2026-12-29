@@ -16,10 +16,14 @@ export const THEMES: ThemeDetail[] = [
     label: 'Old Town & New Town',
     description: 'The crowded medieval city and the planned one built beside it.',
   },
+  {
+    id: 'sunset',
+    label: 'Sunset Views',
+    description: 'Castle and skyline views, reaching Calton Hill just before the sun sets.',
+  },
 ];
 
-// Opening hours from each place's own site where it could be read, otherwise OpenStreetMap or
-// recent guides (Holyroodhouse, Mary King's Close). Checked December 2026.
+// Opening hours published by each place or the council. Checked December 2026.
 // Coordinates © OpenStreetMap contributors. Descriptions checked against Wikipedia, December 2026.
 export const EDINBURGH_LOCATIONS: Location[] = [
   {
@@ -28,7 +32,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9487,
     lng: -3.1974,
     description: 'A fortress on Castle Rock, the hard core of an extinct volcano.',
-    themes: ['nature', 'old-and-new-town'],
+    themes: ['nature', 'old-and-new-town', 'sunset'],
     visitMin: 90,
     views: 238295,
     hours: [
@@ -43,8 +47,9 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9553,
     lng: -3.1828,
     description: 'A hilltop park with the National Monument and Nelson Monument.',
-    themes: ['nature', 'old-and-new-town'],
+    themes: ['nature', 'old-and-new-town', 'sunset'],
     visitMin: 30,
+    sunsetView: true,
     views: 42273,
   },
   {
@@ -54,7 +59,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lng: -3.1616,
     description: 'An extinct volcano whose lava is over 330 million years old.',
     themes: ['nature'],
-    visitMin: 50,
+    visitMin: 30,
     views: 183622,
     hill: true,
   },
@@ -86,18 +91,20 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9497,
     lng: -3.199,
     description: 'Gardens laid out in the 1820s, where the polluted Nor Loch once lay.',
-    themes: ['nature', 'old-and-new-town'],
+    themes: ['nature', 'old-and-new-town', 'sunset'],
     visitMin: 20,
     views: 12478,
-    // From Time Out: the council's own page has no times
+    // Closing is when the council starts shutting the gates, an hour before the published time
     hours: [
-      { open: '07:00', close: '17:00', from: '11-01', to: '02-29' },
-      { open: '07:00', close: '19:00', from: '03-01', to: '04-30' },
-      { open: '07:00', close: '20:00', from: '05-01', to: '06-30' },
-      { open: '07:00', close: '22:00', from: '07-01', to: '08-31' },
-      { open: '07:00', close: '19:00', from: '09-01', to: '10-31' },
+      { open: '07:00', close: '17:00', from: '10-26', to: '03-29' },
+      { open: '07:00', close: '18:00', from: '03-30', to: '04-26' },
+      { open: '07:00', close: '19:00', from: '04-27', to: '05-31' },
+      { open: '07:00', close: '21:00', from: '06-01', to: '08-30' },
+      { open: '07:00', close: '19:00', from: '08-31', to: '09-27' },
+      { open: '07:00', close: '18:00', from: '09-28', to: '10-25' },
     ],
-    website: 'https://www.timeout.com/edinburgh/attractions/princes-street-gardens-west',
+    festiveHoursKnown: true,
+    website: 'https://www.edinburghoutdoors.org.uk/directory-record/112/princes-street-gardens',
   },
   {
     id: 'botanic-garden',
@@ -121,7 +128,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9475,
     lng: -3.1962,
     description: 'An old market place. Most of the Burke and Hare murders took place just west of it, in 1828.',
-    themes: ['dark-history'],
+    themes: ['dark-history', 'sunset'],
     visitMin: 15,
     views: 26735,
   },
@@ -172,9 +179,10 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     visitMin: 60,
     guided: true,
     views: 57660,
-    hours: [{ open: '09:00', close: '17:45' }],
+    // Hours change monthly: these are the shortest published, first tour to the end of the last
+    hours: [{ open: '10:00', close: '18:00' }],
     indoor: true,
-    website: 'https://www.realmarykingsclose.com/',
+    website: 'https://www.realmarykingsclose.com/plan-your-visit/opening-times/',
   },
   {
     id: 'old-calton-burial-ground',
@@ -182,7 +190,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9535,
     lng: -3.186,
     description: 'A burial ground opened in 1718, where the philosopher David Hume is buried.',
-    themes: ['dark-history'],
+    themes: ['dark-history', 'sunset'],
     visitMin: 15,
     views: 8410,
     hours: [{ open: '09:00', close: '17:00' }],
@@ -225,7 +233,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9487,
     lng: -3.1938,
     description: 'A curved street of colourful shopfronts leading down to the Grassmarket.',
-    themes: ['old-and-new-town'],
+    themes: ['old-and-new-town', 'sunset'],
     visitMin: 10,
     views: 0,
   },
@@ -235,7 +243,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9524,
     lng: -3.1933,
     description: 'A 61-metre tower for Sir Walter Scott, with 287 steps to the top. Going up is by timed tour.',
-    themes: ['old-and-new-town'],
+    themes: ['old-and-new-town', 'sunset'],
     visitMin: 15,
     views: 71388,
     website: 'https://www.edinburghmuseums.org.uk/venue/scott-monument',
@@ -249,9 +257,14 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 60,
     views: 24638,
-    hours: [{ open: '10:00', close: '17:00' }],
+    hours: [
+      { open: '12:00', close: '17:00', from: '01-01', to: '01-01' },
+      { open: '10:00', close: '17:00' },
+    ],
+    closed: [['12-25', '12-26']],
+    festiveHoursKnown: true,
     indoor: true,
-    website: 'https://www.nationalgalleries.org/',
+    website: 'https://www.nationalgalleries.org/visit/scottish-national-gallery',
   },
   {
     id: 'charlotte-square',
@@ -269,7 +282,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     lat: 55.9523,
     lng: -3.2182,
     description: 'A former grain-milling village on the Water of Leith.',
-    themes: ['old-and-new-town'],
+    themes: ['old-and-new-town', 'sunset'],
     visitMin: 25,
     views: 42649,
   },
@@ -283,12 +296,13 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     visitMin: 75,
     views: 144766,
     hours: [
-      { open: '09:30', close: '18:00', from: '07-01', to: '09-30' },
-      { open: '09:30', close: '16:30', days: [0, 1, 4, 5, 6], from: '11-01', to: '03-31' },
-      { open: '09:30', close: '18:00', days: [0, 1, 4, 5, 6], from: '04-01', to: '10-31' },
+      { open: '09:30', close: '18:00', lastEntry: '16:30', from: '05-27', to: '09-06' },
+      { open: '09:30', close: '16:30', lastEntry: '15:15', days: [0, 1, 4, 5, 6], from: '11-01', to: '03-31' },
+      { open: '09:30', close: '18:00', lastEntry: '16:30', days: [0, 1, 4, 5, 6], from: '04-01', to: '10-31' },
     ],
-    closed: [['12-23', '12-26']],
+    // shortcut: 2027's royal closures, update from the Royal Collection Trust's list for 2028
+    closed: [['12-23', '12-26'], ['05-18', '05-26'], ['06-24', '07-04']],
     indoor: true,
-    website: 'https://www.royalcollection.org.uk/visit/palace-of-holyroodhouse',
+    website: 'https://www.rct.uk/visit/palace-of-holyroodhouse',
   },
 ];

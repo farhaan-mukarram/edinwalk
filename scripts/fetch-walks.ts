@@ -1,7 +1,8 @@
-// Saves the walking distance and path between every pair of places to src/data/.
+// Saves the walking distance, path and climb between every pair of places to src/data/.
 // After adding places: node scripts/fetch-walks.ts
 // After moving a place: node scripts/fetch-walks.ts its-id
 // Uses FOSSGIS's public router: one connection, at most 10 requests a minute.
+// Heights come from Open Topo Data: at most 100 points a request and one request a second.
 import { readFileSync, writeFileSync } from "node:fs";
 import { EDINBURGH_LOCATIONS as places } from "../src/data/mockData.ts";
 
@@ -24,6 +25,12 @@ const keep = ([key]: [string, unknown]) =>
   key.split("|").every((id) => ids.has(id) && !moved.includes(id));
 const metres: Record<string, number> = Object.fromEntries(Object.entries<number>(read("walks.json")).filter(keep));
 const paths: Record<string, Point[]> = Object.fromEntries(Object.entries<Point[]>(read("paths.json")).filter(keep));
+
+const climbs: Record<string, [up: number, down: number]> = Object.fromEntries(
+  Object.entries<[number, number]>(read("climbs.json")).filter(keep),
+);
+const saveClimbs = () =>
+  writeFileSync(new URL("../src/data/climbs.json", import.meta.url), JSON.stringify(climbs));
 
 // Drops points that sit within about 4 m of a straight line (Ramer-Douglas-Peucker)
 const simplify = (path: Point[]): Point[] => {
@@ -88,4 +95,46 @@ for (const [i, trip] of trips.entries()) {
 }
 writeFileSync(new URL("../src/data/walks.json", import.meta.url), JSON.stringify(metres, null, 1));
 writeFileSync(new URL("../src/data/paths.json", import.meta.url), JSON.stringify(paths));
+saveClimbs(); // drops a moved place's old climbs now, in case the height lookup fails
 console.log(`${Object.keys(metres).length} walks saved`);
+
+// A point about every 40 m, rounded so that paths which overlap share points
+const sample = (path: Point[]) =>
+  path.flatMap(([lat, lng], i) => {
+    const [toLat, toLng] = path[i + 1] ?? [lat, lng];
+    const n = Math.max(1, Math.round(Math.hypot((toLat - lat) * 111_300, (toLng - lng) * 62_400) / 40));
+    return Array.from({ length: n }, (_, k) =>
+      `${(lat + ((toLat - lat) * k) / n).toFixed(4)},${(lng + ((toLng - lng) * k) / n).toFixed(4)}`);
+  });
+const missing = Object.keys(paths).filter((key) => !(key in climbs));
+const points = [...new Set(missing.flatMap((key) => sample(paths[key])))];
+const heights = new Map<string, number>();
+for (let i = 0; i < points.length; i += 100) {
+  if (i > 0) await new Promise((r) => setTimeout(r, 1100));
+  const batch = points.slice(i, i + 100);
+  const res = await fetch("https://api.opentopodata.org/v1/mapzen", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": "edinburgh-walking-tour-planner/1.0" },
+    body: JSON.stringify({ locations: batch.join("|") }),
+  });
+  if (!res.ok) throw new Error(`Height lookup returned ${res.status}`);
+  const { results } = await res.json();
+  batch.forEach((point, n) => {
+    if (typeof results[n]?.elevation !== "number") throw new Error(`No height for ${point}`);
+    heights.set(point, results[n].elevation);
+  });
+}
+for (const key of missing) {
+  const profile = sample(paths[key]).map((point) => heights.get(point)!);
+  let [up, down, from] = [0, 0, profile[0]];
+  profile.forEach((height, i) => {
+    // The data includes buildings and bridges, so ignore bumps under 10 m
+    if (Math.abs(height - from) < 10 && i < profile.length - 1) return;
+    if (height > from) up += height - from;
+    else down += from - height;
+    from = height;
+  });
+  climbs[key] = [Math.round(up), Math.round(down)];
+}
+saveClimbs();
+console.log(`${Object.keys(climbs).length} climbs saved`);

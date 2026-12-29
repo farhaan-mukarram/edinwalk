@@ -6,7 +6,7 @@ import { PHOTOS } from "../data/photos";
 import { estimateCrowds, getWeather } from "./conditions";
 import { defaultStart, explainPick, notPast, pickTheme } from "./pickTheme";
 import { fromQuery, toQuery } from "./share";
-import { addTips, buildTour } from "./tourGenerator";
+import { addTips, buildTour, recommendTour } from "./tourGenerator";
 
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
@@ -114,7 +114,8 @@ test.each(THEMES)("$label has enough places and a walk that stays on theme", ({ 
 const dry = { available: true, summary: "", wet: false };
 test.each([
   ["dry with daylight", dry, "10:00", 2, "nature"],
-  ["dry but dark soon", dry, "14:00", 2, "old-and-new-town"],
+  ["dry and out at sunset", dry, "14:00", 2, "sunset"],
+  ["dry but after dark", dry, "18:00", 2, "old-and-new-town"],
   ["dry with too little time to get down", dry, "13:15", 2, "old-and-new-town"],
   ["dry but before sunrise", dry, "07:00", 2, "old-and-new-town"],
   ["wet", { ...dry, wet: true }, "10:00", 2, "dark-history"],
@@ -176,6 +177,24 @@ test("a shared link with a past date moves to the next good start", () => {
   const old = toQuery({ ...prefs, date: "2026-01-05" });
   expect(fromQuery(old, new Date("2026-12-29T15:10:00Z"))).toMatchObject({ date: "2026-12-29", startTime: "15:30" });
   expect(fromQuery(old, new Date("2026-12-29T20:00:00Z"))).toMatchObject({ date: "2026-12-30", startTime: "10:00" });
+});
+
+test("an old sunset link moves to tomorrow when it's too late today", () => {
+  const old = toQuery({ ...prefs, startPoint: undefined, theme: "sunset", date: "2026-12-01" });
+  expect(fromQuery(old, new Date("2026-12-29T12:10:00Z"))).toMatchObject({ date: "2026-12-29", startTime: "12:30" });
+  expect(fromQuery(old, new Date("2026-12-29T15:10:00Z"))).toMatchObject({ date: "2026-12-30", startTime: "10:00" });
+});
+
+test("our pick has stops from any starting point, with a reason that's true", () => {
+  const options = { ...prefs, date: "2026-12-30", startTime: "14:45", durationHours: 2 };
+  for (const { id } of EDINBURGH_LOCATIONS) {
+    const { tour, reason } = recommendTour({ ...options, startPoint: id }, dry);
+    expect(tour.itinerary.length).toBeGreaterThan(0);
+    if (tour.theme !== "sunset") expect(reason).not.toContain("viewpoint");
+  }
+  expect(recommendTour({ ...options, startPoint: "botanic-garden" }, dry).tour.theme).not.toBe("sunset");
+  const never = recommendTour({ ...options, startTime: "23:55", durationHours: 1, startPoint: "botanic-garden" }, dry);
+  expect(never).toMatchObject({ tour: { itinerary: [] }, reason: undefined });
 });
 
 test("a link to a walk with no stops keeps the other choices", () => {

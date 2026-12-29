@@ -8,10 +8,12 @@ import { WalkOptions, type Options } from "./components/WalkOptions";
 import { THEMES } from "./data/mockData";
 import type { Theme, Tour, Weather } from "./types";
 import { getWeather } from "./utils/conditions";
+import { daylight } from "./utils/daylight";
 import { formatDate } from "./utils/format";
-import { defaultStart, explainPick, hasPassed, pickTheme, today } from "./utils/pickTheme";
+import { defaultStart, hasPassed, today } from "./utils/pickTheme";
 import { fromQuery, toQuery } from "./utils/share";
-import { addTips, buildTour } from "./utils/tourGenerator";
+import { toTime } from "./utils/time";
+import { addTips, buildTour, recommendTour } from "./utils/tourGenerator";
 import { Button } from "@/components/ui/button";
 
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
@@ -50,13 +52,14 @@ function App() {
     if (!forecast) return null;
     // After a date change, keep the current walk on screen until the new forecast arrives
     const { date, weather } = forecast;
-    const pick = pickTheme(weather, date, options.startTime, options.durationHours);
-    const preferences = { ...options, date, theme: chosen ?? pick };
+    const recommended = recommendTour({ ...options, date }, weather);
+    const preferences = { ...options, date, theme: chosen ?? recommended.tour.theme };
+    const ours = preferences.theme === recommended.tour.theme;
     return {
       preferences,
-      pick,
       theme: THEMES.find((t) => t.id === preferences.theme)!,
-      tour: buildTour(preferences, weather),
+      reason: ours ? recommended.reason : undefined,
+      tour: ours ? recommended.tour : buildTour(preferences, weather),
     };
   }, [forecast, options, chosen]);
 
@@ -137,7 +140,7 @@ function App() {
                       {plan.theme.label}
                     </h1>
                     <p className="text-xl leading-snug">
-                      {plan.theme.id === plan.pick ? explainPick(plan.tour) : plan.theme.description}
+                      {plan.reason ?? plan.theme.description}
                     </p>
                   </div>
 
@@ -147,9 +150,9 @@ function App() {
                       with whoever sent it before you meet.
                     </p>
                   )}
-                  {hasPassed(date, options.startTime) && !empty && (
+                  {hasPassed(date, tour.start) && !empty && (
                     <p className="border-l-4 border-primary pl-3">
-                      This walk was due to start at {options.startTime}. If you haven't set off,
+                      This walk was due to start at {tour.start}. If you haven't set off,
                       change the start time.
                     </p>
                   )}
@@ -180,9 +183,15 @@ function App() {
                         </dd>
                         <dt className="text-muted-foreground">Time</dt>
                         <dd>
-                          {options.startTime} to about {tour.end}
+                          {tour.start} to about {tour.end}
                           {tour.walkBack && ", including the walk back"}
                         </dd>
+                        {tour.theme === "sunset" && (
+                          <>
+                            <dt className="text-muted-foreground">Sunset</dt>
+                            <dd>{toTime(daylight(tour.date).sunset)}</dd>
+                          </>
+                        )}
                         <dt className="text-muted-foreground">Start</dt>
                         <dd>{(tour.origin ?? tour.itinerary[0].location).name}</dd>
                         <dt className="text-muted-foreground">Weather</dt>

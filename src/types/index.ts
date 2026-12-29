@@ -1,4 +1,4 @@
-export type Theme = 'nature' | 'dark-history' | 'old-and-new-town';
+export type Theme = 'nature' | 'dark-history' | 'old-and-new-town' | 'sunset';
 
 export interface ThemeDetail {
   id: Theme;
@@ -10,6 +10,8 @@ export interface ThemeDetail {
 export interface OpeningHours {
   open: string;
   close: string;
+  /** Set when they stop letting people in well before closing */
+  lastEntry?: string;
   days?: number[];
   from?: string;
   to?: string;
@@ -29,12 +31,16 @@ export interface Location {
   views: number;
   /** The first entry that matches the date applies. Left out for open-air places. */
   hours?: OpeningHours[];
+  /** The hours above already cover Christmas and New Year */
+  festiveHoursKnown?: boolean;
   /** Yearly closures as [first, last] MM-DD */
   closed?: [string, string][];
   /** Up a hill: a walk can't begin here, and it needs daylight, including to get back down */
   hill?: boolean;
   /** A tour of fixed length, whatever the visitor's pace */
   guided?: boolean;
+  /** Looks west over the city, and is safe to leave at dusk */
+  sunsetView?: boolean;
   website?: string;
 }
 
@@ -44,7 +50,7 @@ export interface TourPreferences {
   durationHours: number;
   pace: 'relaxed' | 'moderate' | 'brisk';
   date: string;
-  /** Edinburgh local time, HH:MM */
+  /** Edinburgh local time, HH:MM. A sunset walk may start later than this. */
   startTime: string;
   /** Exact stops from a shared link */
   stops?: string[];
@@ -77,6 +83,7 @@ export interface Tour {
   walkBack?: { to: string; min: number };
   /** True if a shared link's stops no longer fit, so these are different ones */
   replanned: boolean;
+  start: string;
   end: string;
   totalDistanceKm: number;
   theme: Theme;

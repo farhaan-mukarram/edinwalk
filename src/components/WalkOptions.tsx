@@ -54,7 +54,7 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, the
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="time" className="text-base">Start time</Label>
+        <Label htmlFor="time" className="text-base">{theme === 'sunset' ? 'Earliest start' : 'Start time'}</Label>
         <input
           id="time"
           type="time"

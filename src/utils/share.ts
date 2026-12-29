@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import type { TourPreferences } from "../types";
-import { defaultStart, today } from "./pickTheme";
+import { defaultStart, today, tomorrowStart } from "./pickTheme";
+import { buildTour } from "./tourGenerator";
 
 const placeId = z.enum(EDINBURGH_LOCATIONS.map((l) => l.id));
 
@@ -29,17 +30,15 @@ export const toQuery = (p: TourPreferences) =>
     ...(p.stops?.length && { stops: p.stops.join(",") }),
   })}`;
 
-/** Null if the link isn't a valid walk. A walk whose date has passed moves to the next good start. */
+/** Null if the link isn't a valid walk. A walk whose date has passed moves to today, or tomorrow if nothing on it fits today. */
 export const fromQuery = (query: string, now = new Date()): TourPreferences | null => {
   const link = linkSchema.safeParse(Object.fromEntries(new URLSearchParams(query)));
   if (!link.success) return null;
   const { theme, date, time, hours, pace, start, stops } = link.data;
-  return {
-    theme,
-    pace,
-    durationHours: hours,
-    startPoint: start,
-    stops,
-    ...(date < today(now) ? defaultStart(now) : { date, startTime: time }),
-  };
+  const walk = { theme, date, startTime: time, pace, durationHours: hours, startPoint: start, stops };
+  if (date >= today(now)) return walk;
+  const moved = { ...walk, ...defaultStart(now) };
+  return buildTour(moved, { available: false, summary: "" }).itinerary.length
+    ? moved
+    : { ...walk, ...tomorrowStart(now) };
 };

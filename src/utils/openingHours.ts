@@ -13,24 +13,29 @@ const EARLY_CLOSE = ["12-24", "12-31"];
 
 /**
  * When a place can be visited on a date, in minutes since midnight. Null when closed.
+ * Leaving by `to` also means arriving by the last entry, for a visit of `visitMin`.
  * Hills need daylight, including `walkBackMin` to get down.
  */
-export const openOn = (place: Location, date: string, walkBackMin = 0) => {
+export const openOn = (place: Location, date: string, walkBackMin = 0, visitMin = place.visitMin) => {
   if (place.hill) {
     const { sunrise, sunset } = daylight(date);
     return { from: sunrise, to: sunset - Math.max(DESCENT_MIN, walkBackMin) };
   }
   if (!place.hours) return { from: 0, to: 24 * 60 };
   const day = date.slice(5);
-  if (SHUT.includes(day) || place.closed?.some(([from, to]) => within(day, from, to))) return null;
+  const assumed = !place.festiveHoursKnown;
+  if ((assumed && SHUT.includes(day)) || place.closed?.some(([from, to]) => within(day, from, to))) return null;
   const weekday = new Date(date).getUTCDay();
   const hours = place.hours.find(
     (h) => (!h.days || h.days.includes(weekday)) && (!h.from || !h.to || within(day, h.from, h.to)),
   );
   if (!hours) return null;
-  const close = toMinutes(hours.close);
+  const close = Math.min(
+    toMinutes(hours.close),
+    hours.lastEntry ? toMinutes(hours.lastEntry) + visitMin : Infinity,
+  );
   return {
     from: toMinutes(hours.open),
-    to: EARLY_CLOSE.includes(day) ? Math.min(close, 15 * 60) : close,
+    to: assumed && EARLY_CLOSE.includes(day) ? Math.min(close, 15 * 60) : close,
   };
 };

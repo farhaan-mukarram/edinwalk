@@ -15,11 +15,16 @@ export const hasPassed = (date: string, startTime: string, now = new Date()) =>
 export const notPast = (date: string, startTime: string, now = new Date()) =>
   hasPassed(date, startTime, now) ? nextHalfHour(now) : startTime;
 
+export const tomorrowStart = (now = new Date()) => ({
+  date: today(new Date(now.getTime() + 86_400_000)),
+  startTime: "10:00",
+});
+
 /** The next half hour from 10am, or 10am tomorrow once it's 4pm. */
 export const defaultStart = (now = new Date()) =>
   edinburghClock(now) < "16:00"
     ? { date: today(now), startTime: notPast(today(now), "10:00", now) }
-    : { date: today(new Date(now.getTime() + 86_400_000)), startTime: "10:00" };
+    : tomorrowStart(now);
 
 export const pickTheme = (
   weather: Weather,
@@ -31,9 +36,9 @@ export const pickTheme = (
   if (weather.wet) return "dark-history";
   const { sunrise, sunset } = daylight(date);
   const start = toMinutes(startTime);
-  return start >= sunrise && start + durationHours * 60 <= sunset - DESCENT_MIN
-    ? "nature"
-    : "old-and-new-town";
+  const end = start + durationHours * 60;
+  if (start >= sunrise && end <= sunset - DESCENT_MIN) return "nature";
+  return start <= sunset - 60 && end >= sunset + 10 ? "sunset" : "old-and-new-town";
 };
 
 /** Why we picked this walk. Reads the planned stops, so it never promises something they don't have. */
@@ -49,5 +54,7 @@ export const explainPick = ({ theme, date, weather, itinerary }: Tour) => {
       ? "No rain is forecast and there's enough daylight for the hills."
       : "No rain is forecast, so it's a good time for views over the city.";
   const { sunrise, sunset } = daylight(date);
+  if (theme === "sunset")
+    return `No rain is forecast and the sun sets at ${toTime(sunset)}, so this walk gets you to a viewpoint in time.`;
   return `Daylight is from ${toTime(sunrise)} to ${toTime(sunset)}, so this walk stays off the hills.`;
 };

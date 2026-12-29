@@ -11,8 +11,10 @@ export const About: React.FC = () => (
       </p>
       <ul className="max-w-prose list-disc space-y-2 pl-5">
         <li>If it's dry with enough daylight, you get Nature &amp; Views.</li>
+        <li>If it's dry and you'll be out at sunset, you get Sunset Views.</li>
         <li>If wet weather is forecast, you get Dark History, which has places to go indoors.</li>
-        <li>If it gets dark soon or there's no forecast, you get Old Town &amp; New Town.</li>
+        <li>If it's dry but too dark for either, or there's no forecast, you get Old Town &amp; New Town.</li>
+        <li>If none of that walk's stops fit your time and starting point, you get another walk that does.</li>
       </ul>
       <p className="max-w-prose">
         Fixed rules choose the walk and its stops. AI only writes the short tips, and only when the
@@ -21,7 +23,7 @@ export const About: React.FC = () => (
     </section>
 
     <section className="space-y-6">
-      <h2 className="text-3xl font-extrabold">The three walks</h2>
+      <h2 className="text-3xl font-extrabold">The four walks</h2>
       {THEMES.map((theme) => (
         <div key={theme.id} className="space-y-1">
           <h3 className="text-xl font-bold">{theme.label}</h3>
@@ -40,15 +42,15 @@ export const About: React.FC = () => (
     <section className="space-y-4">
       <h2 className="text-3xl font-extrabold">What to double-check</h2>
       <ul className="max-w-prose list-disc space-y-2 pl-5">
-        <li>Opening times. We checked them in December 2026, some from guides rather than official sites, and they change, so each stop links to its own site.</li>
+        <li>Opening times. We checked them in December 2026, but they change, so each stop links to its own site.</li>
         <li>Visit times. They're our estimates, and don't include queues or booked entry slots.</li>
-        <li>Walking times. They follow real paths but don't allow for hills.</li>
+        <li>Walking times. They follow real paths and allow extra for climbs, but they're estimates.</li>
         <li>Crowds. They're estimated from the season and weekday, not live data.</li>
         <li>Wind and paths on the hills. The planner doesn't check either.</li>
       </ul>
       <p className="max-w-prose text-muted-foreground">
         Forecasts from <a className="underline" href="https://open-meteo.com/">Open-Meteo</a>. Map,
-        places and walking routes © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
+        places and walking routes © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Heights from Mapzen terrain tiles, through <a className="underline" href="https://www.opentopodata.org/">Open Topo Data</a>.
       </p>
     </section>
 
