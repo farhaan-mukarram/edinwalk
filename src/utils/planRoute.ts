@@ -7,6 +7,8 @@ export interface Candidate {
   open: { from: number; to: number } | null;
   /** True if visitors have to walk here from somewhere else first */
   cantBeFirst?: boolean;
+  /** Earliest time to start walking here from somewhere else */
+  setOffFrom?: number;
   /** Time to get back to the city if the walk finishes here */
   walkBackMin?: number;
 }
@@ -34,6 +36,7 @@ const walkTo = (input: RouteInput, from: string | undefined, stop: Candidate) =>
 
 const visit = (input: RouteInput, from: string | undefined, now: number, stop: Candidate, walkMin = walkTo(input, from, stop)): Visit | null => {
   if (!stop.open || (from === undefined && stop.cantBeFirst)) return null;
+  if (from !== stop.id && now < (stop.setOffFrom ?? -Infinity)) return null;
   const arrive = Math.max(now + walkMin, stop.open.from);
   if (arrive - walkMin - now > input.maxWait) return null;
   const leave = arrive + stop.visitMin;
@@ -60,7 +63,7 @@ export const timeRoute = (input: RouteInput, ids: string[]): Visit[] | null => {
  * Finds the most valuable route that fits, and the quickest of those that tie. If they finish
  * together because the last stop has to wait, it takes the one that gets there first.
  * Exact: for each set of stops and last stop, only the earliest finish can matter, unless a stop
- * still to come opens so late that arriving later avoids too long a wait. Then it keeps them all.
+ * still to come opens, or can be set off for, so late that finishing later helps. Then it keeps them all.
  */
 // shortcut: work doubles with each extra candidate, switch to a heuristic above about 16 per theme
 export const planRoute = (input: RouteInput): Visit[] => {
@@ -76,11 +79,12 @@ export const planRoute = (input: RouteInput): Visit[] => {
     before?: State;
   }
   const states: (State[] | undefined)[] = new Array(2 ** n * n);
-  // When the last of the stops not in each set opens
-  const allOpen = new Array<number>(2 ** n).fill(-Infinity);
+  // From when leaving earlier is never worse, for all the stops not in each set
+  const settled = new Array<number>(2 ** n).fill(-Infinity);
   for (let set = 2 ** n - 2; set >= 0; set--) {
     const missing = 31 - Math.clz32(~set & (set + 1));
-    allOpen[set] = Math.max(allOpen[set | (1 << missing)], stops[missing].open!.from);
+    const { open, setOffFrom = -Infinity } = stops[missing];
+    settled[set] = Math.max(settled[set | (1 << missing)], open!.from - input.maxWait, setOffFrom);
   }
   let best: State | undefined;
   let bestValue = 0;
@@ -89,9 +93,9 @@ export const planRoute = (input: RouteInput): Visit[] => {
   const sooner = (a: number, aReady: number, b: number, bReady: number) =>
     a < b || (a === b && aReady < bReady);
 
-  /** True if one arrival is no later than another, and can't cause too long a wait further on */
+  /** True if one arrival is no later than another, and can't be too early for a stop further on */
   const beats = (set: number, leave: number, ready: number, other: number, otherReady: number) =>
-    leave === other ? ready <= otherReady : leave < other && leave + input.maxWait >= allOpen[set];
+    leave === other ? ready <= otherReady : leave < other && leave >= settled[set];
 
   const consider = (set: number, last: number, value: number, found: Visit | null, before?: State) => {
     if (!found) return;

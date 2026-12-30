@@ -114,6 +114,8 @@ export const buildTour = (preferences: TourPreferences, weather: Weather): Tour 
         value: l.id === mustInclude ? COMPULSORY : interest(l) * (weather.wet && l.indoor ? 4 : 1),
         open: openOn(l, date, walkBackMin(l), l.visitMin),
         cantBeFirst: l.holyroodPark,
+        // The way there needs daylight too. A sunset walk is never long enough to begin before sunrise.
+        setOffFrom: l.holyroodPark ? daylight(date).sunrise : undefined,
         walkBackMin: walkBackMin(l),
       };
     }),

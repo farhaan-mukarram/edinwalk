@@ -126,18 +126,17 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSel
       scrollWheelZoom={false}
       zoomAnimation={!still}
       fadeAnimation={!still}
-      markerZoomAnimation={!still}
       inertia={!still}
     >
       <StopSliding />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        eventHandlers={{ tileerror: () => setTilesFailed(true), tileload: () => setTilesFailed(false) }}
+        eventHandlers={{ tileerror: () => setTilesFailed(true), loading: () => setTilesFailed(false) }}
       />
       {(tilesFailed || pathsFailed) && (
         <p role="status" className="absolute top-3 right-3 left-18 z-1000 rounded-md bg-card px-3 py-2 text-sm">
-          Couldn't load {tilesFailed ? 'the map background' : 'the route line'}. Refresh to try again.
+          {tilesFailed ? "Some of the map couldn't load." : "Couldn't load the route line."} Refresh to try again.
         </p>
       )}
       {paths && (

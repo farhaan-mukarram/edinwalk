@@ -4,7 +4,7 @@ import { ItineraryView } from "./components/ItineraryView";
 import { PhotoCredit } from "./components/Photo";
 import { PhotoGrid } from "./components/PhotoGrid";
 import { ShareButton } from "./components/ShareButton";
-import { LeftOut, StopList } from "./components/StopList";
+import { LeftOut, NothingFits, StopList } from "./components/StopList";
 import { TourMap } from "./components/TourMap";
 import { WalkOptions, type Options } from "./components/WalkOptions";
 import { THEMES } from "./data/mockData";
@@ -13,7 +13,7 @@ import { getForecast, weatherDuring } from "./utils/conditions";
 import { daylight } from "./utils/daylight";
 import { formatDate } from "./utils/format";
 import { defaultStart, hasPassed, today } from "./utils/pickTheme";
-import { addressQuery, fromQuery, isWalkLink, shareQuery } from "./utils/share";
+import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, type Place } from "./utils/share";
 import { toTime } from "./utils/time";
 import { addTips, buildTour, recommendTour, walkWindow, WALKING_KMH } from "./utils/tourGenerator";
 import { WalkProfile } from "./components/WalkProfile";
@@ -25,26 +25,21 @@ const everyMinute = (check: () => void) => {
   return () => clearInterval(timer);
 };
 
-/** What the Back button returns to */
-interface Place {
-  view: "pick" | "walk";
-  about: boolean;
-  options: Options;
-  chosen: Theme | null;
-}
-
 const summary = ({ itinerary, totalDistanceKm, start, end }: Tour) =>
   `${itinerary.length} ${itinerary.length === 1 ? "stop" : "stops"}, ${totalDistanceKm} km, ${start} to about ${end}`;
 
 function App() {
   const [shared] = React.useState(() => fromQuery(window.location.search));
+  // The address holds a started walk. The form's choices are only in the browser's history.
+  const [saved] = React.useState(() => (shared ? null : fromSaved(window.history.state)));
   const [badLink, setBadLink] = React.useState(!shared && isWalkLink(window.location.search));
-  const [view, setView] = React.useState<Place["view"]>(shared ? "walk" : "pick");
-  const [about, setAbout] = React.useState(false);
+  const [view, setView] = React.useState<Place["view"]>(shared ? "walk" : (saved?.view ?? "pick"));
+  const [about, setAbout] = React.useState(saved?.about ?? false);
   const [selected, setSelected] = React.useState<Selection | null>(null);
   const [options, setOptions] = React.useState<Options>(() => ({
     durationHours: shared?.durationHours ?? 2,
     ...defaultStart(),
+    ...saved?.options,
     ...(shared && {
       date: shared.date,
       startTime: shared.startTime,
@@ -54,9 +49,13 @@ function App() {
     }),
   }));
   const [forecast, setForecast] = React.useState<{ date: string; hours: Awaited<ReturnType<typeof getForecast>> } | null>(null);
-  const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? null); // null means our pick
+  const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? saved?.chosen ?? null); // null means our pick
   const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(null);
   const tipsRequested = React.useRef<Tour | null>(null);
+
+  const { date } = options;
+  // Until the forecast for this date arrives, the plan is still for the old date
+  const checking = forecast?.date !== date;
 
   const title = React.useRef<HTMLHeadingElement>(null);
   const moved = React.useRef(false);
@@ -85,10 +84,11 @@ function App() {
     return () => window.removeEventListener("popstate", goBack);
   }, []);
   React.useEffect(() => {
-    if (moved.current) title.current?.focus({ preventScroll: true });
-  }, [view, about]);
+    if (!moved.current || !title.current) return;
+    title.current.focus({ preventScroll: true });
+    moved.current = false;
+  }, [view, about, checking]);
 
-  const { date } = options;
   React.useEffect(() => {
     let stale = false;
     getForecast(date).then((hours) => {
@@ -117,38 +117,39 @@ function App() {
 
   const empty = plan?.tour.itinerary.length === 0;
   // A shared walk with nothing left to show opens on the form instead, which then stays put
-  if (view === "walk" && empty) setView("pick");
+  if (view === "walk" && empty && !checking) setView("pick");
+
+  const walkReady = !checking && !empty;
 
   const planTips = tips && tips.for === plan?.tour ? tips : null;
   const tour = planTips?.result ?? plan?.tour;
 
   // Tips cost money, so fetch them only once a walk is started or opened from a link
   React.useEffect(() => {
-    if (view !== "walk" || !plan || empty || tipsRequested.current === plan.tour) return;
+    if (view !== "walk" || !plan || checking || empty || tipsRequested.current === plan.tour) return;
     tipsRequested.current = plan.tour;
     addTips(plan.tour, plan.preferences).then((result) => {
       if (tipsRequested.current === plan.tour) setTips({ for: plan.tour, result });
     });
-  }, [view, plan, empty]);
+  }, [view, plan, checking, empty]);
 
   // A started walk lives in the address, so it can be shared, bookmarked and refreshed.
   // So do choices that give no walk, so a refresh doesn't lose them.
   React.useEffect(() => {
     const place: Place = { view, about, options, chosen };
     // Not planned yet, or a broken link: a refresh should still say so
-    const keep = view === "walk" ? !plan : badLink;
+    const keep = checking || (view === "pick" && badLink);
     const address =
       plan && (view === "walk" || empty)
         ? addressQuery(plan.preferences, plan.tour)
         : window.location.pathname;
     window.history.replaceState(place, "", keep ? undefined : address);
-  }, [view, about, options, chosen, plan, empty, badLink]);
+  }, [view, about, options, chosen, plan, checking, empty, badLink]);
 
   // A page can stay open past the start time, or past midnight. These only redraw it when the answer changes.
   const currentDate = React.useSyncExternalStore(everyMinute, () => today());
   const passed = React.useSyncExternalStore(everyMinute, () => !!tour && hasPassed(date, tour.start));
 
-  const checking = forecast?.date !== date;
   const day = date === currentDate ? "today" : formatDate(date);
   const heading = chosen === null ? `Our pick for ${day}` : day === "today" ? "Today" : day;
 
@@ -235,15 +236,15 @@ function App() {
         <main className="grid flex-1 lg:grid-cols-[minmax(26rem,5fr)_7fr]">
           <div className="h-[26svh] lg:sticky lg:top-16 lg:order-last lg:h-[calc(100svh-4rem)]">
             <TourMap
-              stops={tour?.itinerary ?? []}
-              origin={tour?.origin}
+              stops={(walkReady && tour?.itinerary) || []}
+              origin={walkReady ? tour?.origin : undefined}
               selected={selected}
               onSelect={(id) => setSelected({ id, from: "map" })}
             />
           </div>
 
           <div className="px-5 py-8 sm:px-10 lg:py-12">
-            {!plan || !tour ? (
+            {!plan || !tour || !walkReady ? (
               <p role="status" className="text-lg">Checking the forecast…</p>
             ) : (
               <div className="max-w-xl space-y-6">
@@ -301,8 +302,7 @@ function App() {
                   <div className="space-y-3 lg:flex-1">{intro}</div>
                   {empty ? (
                     <p role="alert" className="w-full text-lg font-semibold">
-                      Nothing on this walk fits that time. Allow longer, start earlier or
-                      somewhere else, or pick another theme.
+                      <NothingFits />
                     </p>
                   ) : (
                     // Until the new forecast arrives, this is still the walk for the old date
@@ -338,6 +338,7 @@ function App() {
 
           {tour && (
             <>
+              {!empty && <LeftOut tour={tour} />}
               {!empty && <WalkStats tour={tour} />}
               <div className="grid gap-8 border-t pt-7 lg:grid-cols-2 lg:gap-12">
                 <StopList tour={tour} options={options} onChange={changeOptions} />

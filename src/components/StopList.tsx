@@ -68,6 +68,7 @@ export const StopList: React.FC<StopListProps> = ({ tour, options, onChange }) =
   return (
     <section aria-labelledby="stops" className="space-y-4">
       <h2 id="stops" className="text-2xl font-extrabold">Stops</h2>
+      {!first && <p className="font-semibold"><NothingFits /></p>}
       {tour.origin && first && <p>Set off from <strong>{tour.origin.name}</strong> at {tour.start}.</p>}
       <ol>
         {/* A fixed key, so the menu inside keeps the keyboard focus when the walk changes */}
@@ -105,6 +106,10 @@ export const StopList: React.FC<StopListProps> = ({ tour, options, onChange }) =
     </section>
   );
 };
+
+export const NothingFits = () => (
+  <>Nothing on this walk fits that time. Allow longer, start earlier or somewhere else, or pick another theme.</>
+);
 
 export const LeftOut: React.FC<{ tour: Tour }> = ({ tour }) =>
   tour.leftOut && (

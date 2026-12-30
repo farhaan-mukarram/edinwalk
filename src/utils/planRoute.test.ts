@@ -29,7 +29,7 @@ const randomCase = (seed: number): RouteInput & { candidates: Candidate[] } => {
     walkMin: (a, b) => walk.get(a < b ? a + b : b + a)!,
     candidates: ids.map((id) => {
       const from = int(540, 720);
-      return { id, visitMin: int(10, 90), value: int(1, 6), cantBeFirst: next() < 0.2, walkBackMin: next() < 0.3 ? int(5, 60) : 0, open: next() < 0.15 ? null : { from, to: from + int(60, 400) } };
+      return { id, visitMin: int(10, 90), value: int(1, 6), cantBeFirst: next() < 0.2, setOffFrom: next() < 0.3 ? int(580, 780) : undefined, walkBackMin: next() < 0.3 ? int(5, 60) : 0, open: next() < 0.15 ? null : { from, to: from + int(60, 400) } };
     }),
   };
 };
@@ -72,9 +72,9 @@ test("never runs over time, visits a closed place, starts in Holyrood Park or is
               if (tour.walkBack) expect(toMinutes(tour.end)).toBeLessThanOrEqual(sunset);
               if (!startPoint) expect(tour.itinerary[0]?.location.holyroodPark).toBeFalsy();
               expect(Math.max(0, ...tour.itinerary.map((i) => i.waitMin))).toBeLessThanOrEqual(20);
-              for (const { location, arrival, visitMin } of tour.itinerary) {
+              for (const { location, arrival, visitMin, walkMin } of tour.itinerary) {
                 if (location.holyroodPark) {
-                  expect(toMinutes(arrival)).toBeGreaterThanOrEqual(sunrise);
+                  expect(toMinutes(arrival) - walkMin).toBeGreaterThanOrEqual(sunrise);
                   expect(toMinutes(arrival) + visitMin).toBeLessThanOrEqual(sunset - 45);
                 }
                 if (theme === "sunset" && location.sunsetView) continue; // stays past sunset on purpose
@@ -216,6 +216,17 @@ test("a walk never sets off from Holyrood Park in the dark", () => {
   expect(from("grassmarket", "21:00")).toBeGreaterThan(0);
 });
 
+test("nobody climbs Arthur's Seat before sunrise", () => {
+  const climb = (startTime: string) =>
+    buildTour(
+      { theme: "nature", date: "2026-12-31", startTime, durationHours: 3, startPoint: "holyroodhouse", mustInclude: "arthurs-seat" },
+      { available: false, summary: "" },
+    ).itinerary.find((i) => i.location.id === "arthurs-seat");
+  const early = climb("07:40"); // sunrise is 08:44
+  if (early) expect(toMinutes(early.arrival) - early.walkMin).toBeGreaterThanOrEqual(daylight("2026-12-31").sunrise);
+  expect(climb("08:45")).toBeDefined();
+});
+
 test("a sunset walk leaves Holyrood Park at least 45 minutes before sunset", () => {
   for (const startPoint of ["arthurs-seat", "salisbury-crags", "st-anthonys-chapel", "duddingston-loch"])
     for (const date of ["2027-02-03", "2027-06-21"]) {
@@ -243,4 +254,22 @@ test("takes the slower way round when the quick one means waiting too long at th
   });
   expect(route.length).toBe(4);
   expect(route.at(-1)).toMatchObject({ id: "z", arrive: 90 });
+});
+
+test("takes the slower way round when the quick one is too early to set off for the next stop", () => {
+  // The quick order leaves c at 40, the slow one at 65, and nobody can set off for z before 60
+  const minutes: Record<string, number> = { "a|b": 5, "b|c": 5, "a|c": 30, "a|z": 200, "b|z": 200, "c|z": 5 };
+  const always = { from: 0, to: 1440 };
+  const route = planRoute({
+    start: 0,
+    end: 150,
+    maxWait: 20,
+    walkMin: (from, to) => minutes[[from, to].sort().join("|")],
+    candidates: [
+      ...["a", "b", "c"].map((id) => ({ id, visitMin: 10, value: 1, open: always })),
+      { id: "z", visitMin: 10, value: 1, open: always, setOffFrom: 60 },
+    ],
+  });
+  expect(route.length).toBe(4);
+  expect(route.at(-1)).toMatchObject({ id: "z", arrive: 70 });
 });

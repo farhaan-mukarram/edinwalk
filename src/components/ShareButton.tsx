@@ -38,7 +38,7 @@ export const ShareButton: React.FC<{ title: string; query: string; children: Rea
           aria-label="Link to this walk"
           value={url}
           onFocus={(e) => e.target.select()}
-          className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="h-11 w-full rounded-lg border border-input bg-card px-3"
         />
       )}
     </div>

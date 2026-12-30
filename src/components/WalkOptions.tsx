@@ -35,7 +35,7 @@ const DateField: React.FC<{ value: string; onChange: (date: string) => void }> =
         setTyped(date);
         if (date >= today() && date <= nextYear()) onChange(date); // typing ignores min and max
       }}
-      className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="h-11 w-full rounded-lg border border-input bg-card px-3"
     />
   );
 };
@@ -80,7 +80,7 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, the
           onChange={(e) => {
             if (e.target.value) onChange({ ...options, startTime: e.target.value });
           }}
-          className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="h-11 w-full rounded-lg border border-input bg-card px-3"
         />
       </div>
 

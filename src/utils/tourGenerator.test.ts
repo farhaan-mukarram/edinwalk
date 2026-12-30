@@ -5,7 +5,7 @@ import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import { PHOTOS } from "../data/photos";
 import { estimateCrowds, getForecast, weatherDuring } from "./conditions";
 import { defaultStart, explainPick, hasPassed, notPast, pickTheme } from "./pickTheme";
-import { addressQuery, fromQuery, isWalkLink, shareQuery, toQuery } from "./share";
+import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, toQuery } from "./share";
 import { addTips, buildTour, recommendTour, walkWindow } from "./tourGenerator";
 
 vi.mock("ai", async (original) => ({
@@ -334,6 +334,18 @@ test("a changed walk is shared as shown, but its own address remembers the chang
   const friend = buildTour(fromQuery(shareQuery(walk, tour), now)!, { ...dry, wet: true });
   expect(friend.itinerary).toEqual(tour.itinerary);
   expect(friend.replanned).toBe(false);
+});
+
+test("a refresh keeps the choices, unless they're broken or out of date", () => {
+  const { theme, ...options } = { ...prefs, mustInclude: "dean-village" };
+  const place = { view: "pick", about: false, options, chosen: theme } as const;
+  expect(fromSaved(place, now)).toEqual(place);
+  expect(fromSaved({ ...place, chosen: null }, now)).toEqual({ ...place, chosen: null });
+  for (const broken of [null, {}, { ...place, options: { ...options, durationHours: 99 } }, { ...place, chosen: "ghosts" }])
+    expect(fromSaved(broken, now)).toBeNull();
+  const earlier = { ...options, date: "2026-12-29", startTime: "10:00" }; // it's now 12:00
+  expect(fromSaved({ ...place, options: earlier }, now)?.options.startTime).toBe("12:00");
+  expect(fromSaved({ ...place, view: "walk", options: earlier }, now)?.options.startTime).toBe("10:00");
 });
 
 test("a broken walk link is told apart from an address with no walk in it", () => {

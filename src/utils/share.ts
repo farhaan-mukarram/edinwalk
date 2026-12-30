@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
-import type { Tour, TourPreferences } from "../types";
-import { defaultStart, today, tomorrowStart } from "./pickTheme";
+import type { Theme, Tour, TourPreferences } from "../types";
+import { defaultStart, hasPassed, today, tomorrowStart } from "./pickTheme";
 import { buildTour } from "./tourGenerator";
 
 const placeId = z.enum(EDINBURGH_LOCATIONS.map((l) => l.id));
@@ -52,4 +52,27 @@ export const fromQuery = (query: string, now = new Date()): TourPreferences | nu
   return buildTour(moved, { available: false, summary: "" }).itinerary.length
     ? moved
     : { ...walk, ...tomorrowStart(now) };
+};
+
+/** What the browser keeps for each step of the Back button */
+export interface Place {
+  view: "pick" | "walk";
+  about: boolean;
+  options: Omit<TourPreferences, "theme">;
+  /** Null means our pick */
+  chosen: Theme | null;
+}
+
+/** The place to reopen after a refresh. Checked like a link, because an older version may have saved it. */
+export const fromSaved = (state: unknown, now = new Date()): Place | null => {
+  const saved = state as Partial<Place> | null;
+  if (!saved?.options) return null;
+  // Our pick has no theme yet, so this one stands in: it has stops at any hour
+  const walk = fromQuery(toQuery({ ...saved.options, theme: saved.chosen ?? "old-and-new-town" }), now);
+  if (!walk) return null;
+  const { theme, ...options } = walk;
+  const view = saved.view === "walk" ? "walk" : "pick";
+  // Someone out on a walk keeps their start time. A walk still being planned can't start in the past.
+  const late = view === "pick" && hasPassed(options.date, options.startTime, now);
+  return { view, about: saved.about === true, options: late ? { ...options, ...defaultStart(now) } : options, chosen: saved.chosen ? theme : null };
 };
