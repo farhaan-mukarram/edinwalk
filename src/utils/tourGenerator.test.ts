@@ -4,7 +4,8 @@ import type { Tour, TourPreferences, Weather } from "../types";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import { PHOTOS } from "../data/photos";
 import { estimateCrowds, getForecast, weatherDuring } from "./conditions";
-import { defaultStart, explainPick, hasPassed, notPast, pickTheme } from "./pickTheme";
+import { explainPick, pickTheme } from "./pickTheme";
+import { defaultStart, hasPassed, notPast } from "./time";
 import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, toQuery } from "./share";
 import { getOpeningTimes, readTimes } from "./openingHours";
 import { TAGS } from "../test/openingHours";
@@ -118,14 +119,17 @@ test.each(THEMES)("$label has enough places and a walk that stays on theme", asy
 test("only the weather during the walk counts", async () => {
   const hours = (value: number | null) => Array<number | null>(24).fill(value);
   // Each value covers the hour before it, so this is rain from 13:00 to 14:00
-  const rain = { weather_code: hours(1).fill(61, 14, 15), temperature_2m: hours(5), precipitation_probability: hours(10) };
+  const rain = { weather_code: hours(1).fill(61, 14, 15), temperature_2m: hours(5), precipitation_probability: hours(null) };
   const wet = (start: number, end: number) => weatherDuring(rain, { start: start * 60, end: end * 60 }).wet;
   expect([wet(11, 13), wet(12, 13.5), wet(13, 14), wet(13.75, 15), wet(14, 16)]).toEqual([false, true, true, true, false]);
-  expect(weatherDuring(rain, { start: 1425, end: 1665 }).summary).toBe("Mostly clear, 5°C, 10% chance of rain or snow"); // runs past midnight
+  expect(weatherDuring(rain, { start: 1425, end: 1665 }).summary).toBe("Mostly clear, 5°C"); // runs past midnight
   const stops = { ...rain, weather_code: hours(null).fill(1, 0, 13) }; // nothing after 12:00
   expect(weatherDuring(stops, { start: 600, end: 720 }).available).toBe(true);
   expect(weatherDuring(stops, { start: 660, end: 780 })).toEqual({ available: false, summary: "No forecast yet" });
   const noChance = weatherDuring({ ...rain, precipitation_probability: hours(null) }, { start: 600, end: 720 });
+  const drizzle = (chance: number) => weatherDuring({ weather_code: hours(51), temperature_2m: hours(5), precipitation_probability: hours(chance) }, { start: 600, end: 720 }).wet;
+  expect(weatherDuring({ ...rain, precipitation_probability: hours(10) }, { start: 600, end: 720 }).summary).toBe("Mostly clear, 5°C, 10% chance of rain or snow");
+  expect([drizzle(8), drizzle(49), drizzle(50)]).toEqual([false, false, true]); // the chance matters more than the type
   expect(noChance).toEqual({ available: true, summary: "Mostly clear, 5°C", wet: false });
 });
 

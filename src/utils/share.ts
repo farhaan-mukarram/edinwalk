@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
-import type { Theme, Tour, TourPreferences } from "../types";
-import { defaultStart, hasPassed, today, tomorrowStart } from "./pickTheme";
+import type { Options, Theme, Tour, TourPreferences } from "../types";
 import { daylight } from "./daylight";
-import { toMinutes } from "./time";
+import { defaultStart, hasPassed, today, tomorrowStart, toMinutes } from "./time";
 
 const placeId = z.enum(EDINBURGH_LOCATIONS.map((l) => l.id));
 
@@ -58,7 +57,7 @@ export const fromQuery = (query: string, now = new Date()): TourPreferences | nu
 export interface Place {
   view: "pick" | "walk";
   about: boolean;
-  options: Omit<TourPreferences, "theme">;
+  options: Options;
   /** Null means our pick */
   chosen: Theme | null;
 }

@@ -4,7 +4,7 @@ export type Point = [number, number];
 export const spread = (points: Point[], gap: number): Point[] => {
   const moved = points.map(([x, y]): Point => [x, y]);
   // Moving one pair can push another together, so go round until nothing moves
-  // shortcut: stops after 50 rounds, so a very tight crowd can still overlap a little
+  // shortcut: stops after 50 rounds, so a very tight crowd can still overlap a little, raise it when two pins on a real walk do
   for (let round = 0, busy = true; busy && round < 50; round++) {
     busy = false;
     moved.forEach((a, i) =>

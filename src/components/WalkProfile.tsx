@@ -74,7 +74,7 @@ export const WalkProfile: React.FC<{ tour: Tour }> = ({ tour }) => {
         )}
       </div>
       <figcaption className="mt-2 text-sm text-muted-foreground">
-        {climb < 10 ? 'Almost no climbing' : `About ${Math.round(climb / 5) * 5} m of climbing`}
+        {climb ? `About ${climb} m of climbing` : 'Almost no climbing'}
         {/* Without a starting point, we don't know how they get to the first stop */}
         {!tour.origin && ' after stop 1'}. Dips between stops aren't shown.
       </figcaption>

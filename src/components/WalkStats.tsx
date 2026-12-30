@@ -26,7 +26,7 @@ export const WalkStats: React.FC<{ tour: Tour }> = ({ tour }) => {
       />
       <Stat
         className="max-lg:hidden"
-        value={climb < 10 ? 'Almost none' : `About ${Math.round(climb / 5) * 5} m`}
+        value={climb ? `About ${climb} m` : 'Almost none'}
         label="Climbing"
       />
       <Stat className="max-lg:hidden" value={String(tour.itinerary.length)} label={tour.itinerary.length === 1 ? 'Stop' : 'Stops'} />

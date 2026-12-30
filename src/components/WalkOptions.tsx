@@ -1,12 +1,10 @@
 import React from 'react';
-import type { Theme, TourPreferences } from '../types';
+import type { Options, Theme } from '../types';
 import { THEMES } from '../data/mockData';
-import { notPast, today } from '../utils/pickTheme';
+import { notPast, today } from '../utils/time';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-
-export type Options = Omit<TourPreferences, 'theme'>;
 
 interface WalkOptionsProps {
   options: Options;

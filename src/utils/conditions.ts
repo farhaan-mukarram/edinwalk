@@ -74,7 +74,8 @@ export const weatherDuring = (forecast: Forecast | string, { start, end }: { sta
   return {
     available: true,
     summary: `${describeCode(code)}, ${min === max ? "" : `${min} to `}${max}°C${chance}`,
-    wet: code >= 51 || Math.max(...chances) >= 50, // 51 and up is drizzle, rain, snow or storms
+    // Without a chance to go by, 51 and up is drizzle, rain, snow or storms
+    wet: chances.length ? Math.max(...chances) >= 50 : code >= 51,
   };
 };
 

@@ -79,11 +79,19 @@ export const getOpeningTimes = async (now = Date.now()): Promise<OpeningTimes> =
 /** True if a place has opening hours, but we don't know them */
 export const hoursUnknown = (place: Location, times: OpeningTimes) => !!place.osm && !times[place.id];
 
-// Festive hours vary each year, so unless a place lists its own, assume the worst rather than send someone to a locked door.
-// A date after a dash only ends a season, such as "Nov 01-Dec 24".
+// Festive hours vary each year, so on any of these dates a place doesn't list, assume the worst rather than send someone to a locked door.
 const SHUT = ["12-25", "12-26", "01-01"];
 const EARLY_CLOSE = ["12-24", "12-31"];
-const LISTS_FESTIVE = /(?<!-)\b(Dec 2[4-6]|PH)\b/;
+// Days such as "Dec 25-26" or "Jan 01". Not the ends of a season, such as "Nov 01-Dec 24", or one year's dates.
+const LISTED = /(?<!-|\d{4} )\b(Dec|Jan) (\d\d(?:[-,]\d\d)*)(?![-\d])/g;
+const listsDay = (tag: string, day: string) =>
+  [...tag.matchAll(LISTED)].some(([, month, days]) =>
+    days.split(",").some((part) => {
+      const [from, to = from] = part.split("-");
+      const inMonth = day.startsWith(month === "Dec" ? "12" : "01") && from <= day.slice(3) && day.slice(3) <= to;
+      return inMonth && Number(to) - Number(from) <= 7; // any longer is a season
+    }),
+  );
 // Least time to get out of Holyrood Park before dark
 export const DESCENT_MIN = 45;
 
@@ -91,14 +99,14 @@ const openingHours = (place: Location, date: string, times: OpeningTimes) => {
   if (!place.osm) return { from: 0, to: 24 * 60 };
   const hours = times[place.id];
   const day = date.slice(5);
-  const assumed = !place.festiveAsUsual && !LISTS_FESTIVE.test(hours?.prettifyValue() ?? "");
+  const assumed = !place.festiveAsUsual && !listsDay(hours?.prettifyValue() ?? "", day);
   if (!hours || (assumed && SHUT.includes(day))) return null;
   // The library reads and returns times on the device's own clock, whatever its time zone
   const [year, month, dayOfMonth] = date.split("-").map(Number);
   const midnight = new Date(year, month - 1, dayOfMonth);
   const next = new Date(year, month - 1, dayOfMonth + 1);
   const minutes = (time: Date) => (time >= next ? 24 * 60 : time.getHours() * 60 + time.getMinutes());
-  // shortcut: a place that shuts for lunch counts as open for its longest stretch, plan both if one ever matters
+  // shortcut: a place that shuts for lunch counts as open for its longest stretch, plan both when a place we list does
   const [longest] = hours
     .getOpenIntervals(midnight, next)
     .filter(([, , unsure]) => !unsure)

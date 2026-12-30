@@ -2,7 +2,7 @@ import React from 'react';
 import type { Theme } from '../types';
 import { THEMES, EDINBURGH_LOCATIONS } from '../data/mockData';
 import { Photo } from './Photo';
-import { WALKING_KMH } from '../utils/tourGenerator';
+import { WALKING_KMH } from '../utils/walking';
 
 // Matches pickTheme()
 const WALKS: Record<Theme, { photo: string; when: string }> = {

@@ -1,37 +1,19 @@
 import { EDINBURGH_LOCATIONS } from "../data/mockData";
-import climbs from "../data/climbs.json";
-import metres from "../data/walks.json";
-import type { Location, Theme, Tour, TourPreferences, Weather } from "../types";
+import type { Location, Options, Theme, Tour, TourPreferences, Weather } from "../types";
 import { estimateCrowds, weatherDuring } from "./conditions";
 import { daylight } from "./daylight";
 import { hoursUnknown, openOn, type OpeningTimes } from "./openingHours";
 import { explainPick, pickTheme } from "./pickTheme";
 import { planRoute, timeRoute, type RouteInput } from "./planRoute";
 import { toMinutes, toTime } from "./time";
-
-/** An easy walking speed, so nobody has to rush. Shown to visitors. */
-export const WALKING_KMH = 4;
-
-const metresBetween = (a: string, b: string) => {
-  const walks: Record<string, number> = metres;
-  return walks[`${a}|${b}`] ?? walks[`${b}|${a}`];
-};
-
-/** Metres of climb on the way from a to b */
-export const climbBetween = (a: string, b: string) => {
-  const all = climbs as unknown as Record<string, [up: number, down: number]>;
-  return all[`${a}|${b}`]?.[0] ?? all[`${b}|${a}`][1];
-};
-
-// Scarf's rule: a metre up takes as long as about 8 on the flat
-const effort = (a: string, b: string) => metresBetween(a, b) + 8 * climbBetween(a, b);
+import { metresBetween, walkMin } from "./walking";
 
 // A sunset walk arrives this long before the sun sets, and leaves this long after
 const BEFORE_SUNSET = 20;
 const AFTER_SUNSET = 10;
 
 /** The part of the day a walk can use. A sunset walk is planned back from sunset. */
-export const walkWindow = ({ theme, date, startTime, durationHours }: Omit<TourPreferences, "theme"> & { theme?: Theme }) => {
+export const walkWindow = ({ theme, date, startTime, durationHours }: Options & { theme?: Theme }) => {
   const start = toMinutes(startTime);
   const length = durationHours * 60;
   if (theme !== "sunset") return { start, end: start + length };
@@ -59,8 +41,6 @@ const MAX_WAIT = 20;
 export const buildTour = async (preferences: TourPreferences, weather: Weather, times: OpeningTimes): Promise<Tour> => {
   const { theme, date, startPoint, mustInclude } = preferences;
   const { start: earliest, end: latest } = walkWindow(preferences);
-  const walkMin = (a: string, b: string) =>
-    Math.ceil(effort(a, b) / ((WALKING_KMH * 1000) / 60));
   const walkBackMin = (l: Location) => (l.holyroodPark ? walkMin(l.id, wayBack(l).id) : 0);
   const input: RouteInput = {
     start: earliest,
@@ -136,7 +116,7 @@ export const buildTour = async (preferences: TourPreferences, weather: Weather, 
 };
 
 /** Our pick for the visitor, or another walk if ours leaves out the place they asked for or has no stops. */
-export const recommendTour = async (options: Omit<TourPreferences, "theme">, weather: Weather, times: OpeningTimes) => {
+export const recommendTour = async (options: Options, weather: Weather, times: OpeningTimes) => {
   const pick = pickTheme(weather, options.date, options.startTime, options.durationHours);
   const asked = options.mustInclude ? place(options.mustInclude) : undefined;
   const others: Theme[] = ["old-and-new-town", "dark-history", "nature"];
@@ -167,7 +147,7 @@ export const recommendTour = async (options: Omit<TourPreferences, "theme">, wea
 
 /** The walk for these choices, with our pick of theme if they haven't chosen one. */
 export const planWalk = async (
-  options: Omit<TourPreferences, "theme">,
+  options: Options,
   chosen: Theme | null,
   forecast: Parameters<typeof weatherDuring>[0],
   times: OpeningTimes,

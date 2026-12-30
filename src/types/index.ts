@@ -44,6 +44,9 @@ export interface TourPreferences {
   stops?: string[];
 }
 
+/** What the visitor chooses, apart from the theme */
+export type Options = Omit<TourPreferences, "theme">;
+
 export interface Weather {
   available: boolean;
   summary: string;

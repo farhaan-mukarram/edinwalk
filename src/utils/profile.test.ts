@@ -18,7 +18,7 @@ test("the profile runs from start to end, and Arthur's Seat is its highest stop"
   expect(Math.min(...line.map((p) => p.height))).toBe(0);
   const highest = stops.reduce((a, b) => (b.height > a.height ? b : a));
   expect(highest.id).toBe("arthurs-seat");
-  expect(climb).toBeGreaterThanOrEqual(highest.height - line[0].height);
+  expect(climb).toBeGreaterThanOrEqual(highest.height - line[0].height - 2.5);
 });
 
 test("the profile includes the way from the starting point and the way back", async () => {

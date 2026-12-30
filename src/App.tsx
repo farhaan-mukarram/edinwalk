@@ -6,30 +6,18 @@ import { PhotoGrid } from "./components/PhotoGrid";
 import { ShareButton } from "./components/ShareButton";
 import { LeftOut, NothingFits, StopList } from "./components/StopList";
 import { TourMap } from "./components/TourMap";
-import { WalkOptions, type Options } from "./components/WalkOptions";
-import { THEMES } from "./data/mockData";
-import type { Selection, Theme, ThemeDetail, Tour, TourPreferences } from "./types";
-import { getForecast } from "./utils/conditions";
+import { WalkOptions } from "./components/WalkOptions";
+import type { Options, Selection, Theme, Tour } from "./types";
 import { daylight } from "./utils/daylight";
 import { formatDate } from "./utils/format";
-import { getOpeningTimes, type OpeningTimes } from "./utils/openingHours";
-import { defaultStart, hasPassed, today } from "./utils/pickTheme";
 import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, type Place } from "./utils/share";
-import { stopSolving } from "./utils/solver";
-import { toTime } from "./utils/time";
-import { addTips, planWalk, WALKING_KMH } from "./utils/tourGenerator";
+import { defaultStart, hasPassed, today, toTime } from "./utils/time";
+import { useWalk } from "./utils/useWalk";
+import { WALKING_KMH } from "./utils/walking";
 import { WalkProfile } from "./components/WalkProfile";
 import { WalkStats } from "./components/WalkStats";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-interface Plan extends Awaited<ReturnType<typeof planWalk>> {
-  /** The choices it was planned for */
-  options: Options;
-  chosen: Theme | null;
-  preferences: TourPreferences;
-  theme: ThemeDetail;
-}
 
 const everyMinute = (check: () => void) => {
   const timer = setInterval(check, 60_000);
@@ -62,19 +50,9 @@ function App() {
       stops: shared.stops,
     }),
   }));
-  const [forecast, setForecast] = React.useState<{ date: string; hours: Awaited<ReturnType<typeof getForecast>> } | null>(null);
-  const [times, setTimes] = React.useState<OpeningTimes | null>(null);
-  const [plan, setPlan] = React.useState<Plan | null>(null);
-  const [failure, setFailure] = React.useState<Pick<Plan, "options" | "chosen"> | null>(null);
   const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? saved?.chosen ?? null); // null means our pick
-  const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(null);
-  const tipsRequested = React.useRef<Tour | null>(null);
-
+  const { plan, tour, tipsLoading, checking, failed, retry } = useWalk(options, chosen, view === "walk");
   const { date } = options;
-  // Until the new walk is ready, the one on screen is still for the old choices
-  const checking = plan?.options !== options || plan.chosen !== chosen;
-  // Any new choice tries again
-  const failed = failure?.options === options && failure.chosen === chosen;
 
   const title = React.useRef<HTMLHeadingElement>(null);
   const moved = React.useRef(false);
@@ -95,8 +73,7 @@ function App() {
       setView(place.view);
       setAbout(place.about);
       setChosen(place.chosen);
-      // Keeping the same object when nothing changed saves planning the walk and asking for tips again
-      setOptions((now) => (JSON.stringify(now) === JSON.stringify(place.options) ? now : place.options));
+      setOptions(place.options);
       setSelected(null);
     };
     window.addEventListener("popstate", goBack);
@@ -106,58 +83,13 @@ function App() {
     if (!moved.current || !title.current) return;
     title.current.focus({ preventScroll: true });
     moved.current = false;
-  }, [view, about, checking]);
-
-  React.useEffect(() => {
-    let stale = false;
-    getForecast(date).then((hours) => {
-      if (!stale) setForecast({ date, hours });
-    });
-    return () => {
-      stale = true;
-    };
-  }, [date]);
-  React.useEffect(() => {
-    getOpeningTimes().then(setTimes);
-  }, []);
-
-  React.useEffect(() => {
-    if (forecast?.date !== date || !times) return;
-    let stale = false;
-    planWalk(options, chosen, forecast.hours, times).then(
-      (walk) => {
-        if (stale) return;
-        const theme = THEMES.find((t) => t.id === walk.tour.theme)!;
-        setPlan({ ...walk, options, chosen, preferences: { ...options, theme: theme.id }, theme });
-      },
-      (error) => {
-        console.error("Planning failed:", error);
-        if (!stale) setFailure({ options, chosen });
-      },
-    );
-    return () => {
-      stale = true;
-      stopSolving();
-    };
-  }, [forecast, times, options, chosen, date]);
+  }, [view, about, checking, failed]);
 
   const empty = plan?.tour.itinerary.length === 0;
   // A shared walk with nothing left to show opens on the form instead, which then stays put
   if (view === "walk" && empty && !checking) setView("pick");
 
   const walkReady = !checking && !empty;
-
-  const planTips = tips && tips.for === plan?.tour ? tips : null;
-  const tour = planTips?.result ?? plan?.tour;
-
-  // Tips cost money, so fetch them only once a walk is started or opened from a link
-  React.useEffect(() => {
-    if (view !== "walk" || !plan || checking || empty || tipsRequested.current === plan.tour) return;
-    tipsRequested.current = plan.tour;
-    addTips(plan.tour, plan.preferences).then((result) => {
-      if (tipsRequested.current === plan.tour) setTips({ for: plan.tour, result });
-    });
-  }, [view, plan, checking, empty]);
 
   // A started walk lives in the address, so it can be shared, bookmarked and refreshed.
   // So do choices that give no walk, so a refresh doesn't lose them.
@@ -235,7 +167,7 @@ function App() {
         size="lg"
         onClick={() => {
           moved.current = true; // this button goes, so move the focus to the walk
-          setOptions({ ...options });
+          retry();
         }}
       >
         Try again
@@ -343,7 +275,7 @@ function App() {
                 </dl>
                 <ItineraryView
                   tour={tour}
-                  tipsLoading={planTips === null}
+                  tipsLoading={tipsLoading}
                   selected={selected}
                   onSelect={(id) => setSelected({ id, from: "list" })}
                 />

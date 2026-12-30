@@ -1,8 +1,7 @@
 import React from 'react';
-import type { Tour } from '../types';
+import type { Options, Tour } from '../types';
 import { EDINBURGH_LOCATIONS } from '../data/mockData';
 import { formatDuration, formatGettingThere } from '../utils/format';
-import type { Options } from './WalkOptions';
 import { Photo } from './Photo';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';

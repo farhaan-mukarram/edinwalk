@@ -23,6 +23,8 @@ export const Credits = () => {
         <p>
           Forecasts from <a className="underline" href="https://open-meteo.com/">Open-Meteo</a>. Map,
           places, opening times and walking routes © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Heights from Mapzen terrain tiles, through <a className="underline" href="https://www.opentopodata.org/">Open Topo Data</a>.
+          Opening times are read with <a className="underline" href="https://github.com/opening-hours/opening_hours.js">opening_hours.js</a>,
+          under the <a className="underline" href="https://www.gnu.org/licenses/lgpl-3.0.html">LGPL 3.0</a>.
         </p>
         <h3 className="mt-5 text-lg font-bold">Photos, all cropped</h3>
         <ul className="mt-2 space-y-2">

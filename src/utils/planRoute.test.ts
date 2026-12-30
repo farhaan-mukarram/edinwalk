@@ -1,10 +1,11 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import climbs from "../data/climbs.json";
 import paths from "../data/paths.json";
 import walks from "../data/walks.json";
 import { daylight } from "./daylight";
 import { TAGS } from "../test/openingHours";
+import { chosenBy } from "./highs";
 import { openOn, readTimes } from "./openingHours";
 import { planRoute, timeRoute, type Candidate, type RouteInput, type Visit } from "./planRoute";
 import { buildTour as build } from "./tourGenerator";
@@ -252,9 +253,38 @@ test("takes the slower way round when the quick one is too early to set off for 
   expect(route.at(-1)).toMatchObject({ id: "z", arrive: 70 });
 });
 
-test("a season that ends on 24 or 31 December isn't read as Christmas hours", async () => {
-  for (const [tag, open] of [["Jan 01-Oct 31 10:00-17:00; Nov 01-Dec 31 10:00-16:00", false], ["Nov 01-Dec 24 10:00-16:00", false], ["10:00-17:00; Dec 25-26 12:00-15:00", true]] as const) {
+test("a place is only taken at its word on the festive dates it lists", async () => {
+  const dates = ["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-31", "2027-01-01"];
+  // When it shuts on each date, or 0 if it doesn't open. Shut or closing at 15 is our assumption.
+  for (const [tag, shuts] of [
+    ["10:00-17:00", [15, 0, 0, 15, 0]],
+    ["Jan 01-Oct 31 10:00-17:00; Nov 01-Dec 31 10:00-16:00", [15, 0, 0, 15, 0]],
+    ["Dec 01-31 10:00-16:00; Jan 01-31 10:00-16:00", [15, 0, 0, 15, 0]],
+    ["Nov 01-Dec 24 10:00-16:00", [15, 0, 0, 0, 0]],
+    ["10:00-17:00; Dec 25 off", [15, 0, 0, 15, 0]],
+    ["10:00-17:00; Dec 25-26 12:00-16:00", [15, 16, 16, 15, 0]],
+    ["10:00-17:00; Dec 25,26 12:00-16:00; Jan 1 12:00-14:00", [15, 16, 16, 15, 14]],
+    ["10:00-17:00; Dec 24 10:00-16:00; Dec 31 10:00-13:00", [16, 0, 0, 13, 0]],
+    ["10:00-17:00; 2025 Dec 25 12:00-16:00", [15, 0, 0, 15, 0]],
+    ["Mo-Su,PH 10:00-17:00", [15, 0, 0, 15, 0]],
+  ] as const) {
     const hours = await readTimes({ "node/3072411821": tag });
-    expect([tag, openOn(place("surgeons-hall"), "2026-12-26", hours) !== null]).toEqual([tag, open]);
+    expect([tag, dates.map((d) => (openOn(place("surgeons-hall"), d, hours)?.to ?? 0) / 60)]).toEqual([tag, shuts]);
   }
+});
+
+test("when time runs out with no walk found, HiGHS carries on until it has one", () => {
+  const found = { Status: "Optimal", Columns: { visit_0: { Name: "visit_0", Primal: 1 } } };
+  const none = { Status: "Time limit reached", Columns: { visit_0: { Name: "visit_0", Primal: 0 } } };
+  const solving = (...answers: object[]) => {
+    const solve = vi.fn();
+    answers.forEach((a) => solve.mockReturnValueOnce(a));
+    return { solve };
+  };
+  const slow = solving(none, found);
+  expect(chosenBy(slow, "")).toEqual(["visit_0"]);
+  expect(slow.solve.mock.lastCall![1]).not.toHaveProperty("time_limit");
+  const partway = solving({ ...found, Status: "Time limit reached" });
+  expect(chosenBy(partway, "")).toEqual(["visit_0"]);
+  expect(chosenBy(solving({ ...none, Status: "Optimal" }), "")).toEqual([]); // nothing fits
 });

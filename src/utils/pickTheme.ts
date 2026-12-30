@@ -1,31 +1,7 @@
 import type { Theme, Tour, Weather } from "../types";
 import { daylight } from "./daylight";
 import { DESCENT_MIN } from "./openingHours";
-import { edinburghClock, inEdinburgh, toMinutes, toTime } from "./time";
-
-export const today = (now = new Date()) => inEdinburgh(now).slice(0, 10);
-
-const nextHalfHour = (now: Date) =>
-  toTime(Math.min(23.5 * 60, Math.ceil(toMinutes(edinburghClock(now)) / 30) * 30));
-
-export const hasPassed = (date: string, startTime: string, now = new Date()) =>
-  date < today(now) || (date === today(now) && startTime < edinburghClock(now));
-
-/** The chosen start time, or the next half hour if that has already passed. */
-export const notPast = (date: string, startTime: string, now = new Date()) =>
-  hasPassed(date, startTime, now) ? nextHalfHour(now) : startTime;
-
-export const tomorrowStart = (now = new Date()) => ({
-  // By date, not by 24 hours: a day is 23 hours long when the clocks go forward
-  date: new Date(Date.parse(today(now)) + 86_400_000).toISOString().slice(0, 10),
-  startTime: "10:00",
-});
-
-/** The next half hour from 10am, or 10am tomorrow once it's 4pm. */
-export const defaultStart = (now = new Date()) =>
-  edinburghClock(now) < "16:00"
-    ? { date: today(now), startTime: notPast(today(now), "10:00", now) }
-    : tomorrowStart(now);
+import { toMinutes, toTime } from "./time";
 
 export const pickTheme = (
   weather: Weather,
@@ -49,8 +25,8 @@ export const explainPick = ({ theme, date, weather, itinerary, origin }: Tour) =
   if (!weather.available)
     // A visitor can ask for a place, or start from one, that isn't part of this theme
     return places.every((l) => l.themes.includes(theme))
-      ? "There's no forecast for this date, so this walk stays in the city centre."
-      : "There's no forecast for this date, so check the weather before you set off.";
+      ? "We couldn't get a forecast for this date, so this walk stays in the city centre."
+      : "We couldn't get a forecast for this date, so check the weather before you set off.";
   if (weather.wet)
     return itinerary.some((i) => i.location.indoor)
       ? "Wet weather is forecast, so this walk favours places indoors."
