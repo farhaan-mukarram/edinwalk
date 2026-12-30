@@ -40,6 +40,17 @@ const onKeyPress = (e: L.LeafletKeyboardEvent, choose?: () => void) => {
 // Room for the pin below its popup, so the map never moves to show a name without its place
 const POPUP_ROOM: Point = [20, 60];
 
+const stillMap = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Leaflet has settings to stop zooming and fading, but not sliding
+const StopSliding = () => {
+  const map = useMap();
+  React.useEffect(() => {
+    if (stillMap()) map.panBy = (offset, options) => L.Map.prototype.panBy.call(map, offset, { ...options, animate: false });
+  }, [map]);
+  return null;
+};
+
 // Keeps every stop in view
 const MapBounds: React.FC<{ points: Point[]; onZoom: (zoom: number) => void }> = ({ points, onZoom }) => {
   const map = useMap();
@@ -67,6 +78,8 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSel
   const [paths, setPaths] = React.useState<Paths | null>(null);
   const [zoom, setZoom] = React.useState(14);
   const [pathsFailed, setPathsFailed] = React.useState(false);
+  const [tilesFailed, setTilesFailed] = React.useState(false);
+  const [still] = React.useState(stillMap);
   React.useEffect(() => {
     import('../data/paths.json').then(
       (module) => setPaths(module.default as unknown as Paths),
@@ -107,14 +120,24 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSel
   });
 
   return (
-    <MapContainer center={[55.9486, -3.1999]} zoom={zoom} scrollWheelZoom={false}>
+    <MapContainer
+      center={[55.9486, -3.1999]}
+      zoom={zoom}
+      scrollWheelZoom={false}
+      zoomAnimation={!still}
+      fadeAnimation={!still}
+      markerZoomAnimation={!still}
+      inertia={!still}
+    >
+      <StopSliding />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        eventHandlers={{ tileerror: () => setTilesFailed(true), tileload: () => setTilesFailed(false) }}
       />
-      {pathsFailed && (
+      {(tilesFailed || pathsFailed) && (
         <p role="status" className="absolute top-3 right-3 left-18 z-1000 rounded-md bg-card px-3 py-2 text-sm">
-          Couldn't load the route line. Refresh to try again.
+          Couldn't load {tilesFailed ? 'the map background' : 'the route line'}. Refresh to try again.
         </p>
       )}
       {paths && (

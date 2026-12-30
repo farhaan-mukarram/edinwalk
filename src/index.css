@@ -72,6 +72,12 @@
   }
 }
 
+/* Unlayered, to outrank the fainter focus ring that shadcn's components have */
+:is(button, input, select):focus-visible {
+  outline: 3px solid var(--ring);
+  box-shadow: none;
+}
+
 /* Unlayered, because Leaflet's own CSS is too */
 .leaflet-container {
   height: 100%;
