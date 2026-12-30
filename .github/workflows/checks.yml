@@ -15,6 +15,7 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm run lint
       - run: npm test
       - name: Type-check and build

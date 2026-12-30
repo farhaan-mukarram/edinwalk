@@ -3,7 +3,13 @@ import { toMinutes } from "./time";
 import { climbBetween } from "./walking";
 
 /** The walk seen from the side: its height in metres above the lowest place, against the time. */
-export const walkProfile = ({ itinerary, origin, walkBack, start, end }: Tour) => {
+export const walkProfile = ({
+  itinerary,
+  origin,
+  walkBack,
+  start,
+  end,
+}: Tour) => {
   let place = (origin ?? itinerary[0].location).id;
   let height = 0;
   let climb = 0;
@@ -27,7 +33,14 @@ export const walkProfile = ({ itinerary, origin, walkBack, start, end }: Tour) =
   if (walkBack) goTo(walkBack.id, toMinutes(end));
 
   const lowest = Math.min(...line.map((p) => p.height));
-  const raise = <T extends { height: number }>(p: T) => ({ ...p, height: p.height - lowest });
+  const raise = <T extends { height: number }>(p: T) => ({
+    ...p,
+    height: p.height - lowest,
+  });
   // To the nearest 5 m, and none for under 10: the heights are no better than that
-  return { line: line.map(raise), stops: stops.map(raise), climb: climb < 10 ? 0 : Math.round(climb / 5) * 5 };
+  return {
+    line: line.map(raise),
+    stops: stops.map(raise),
+    climb: climb < 10 ? 0 : Math.round(climb / 5) * 5,
+  };
 };

@@ -15,13 +15,24 @@ export const pickTheme = (
   const start = toMinutes(startTime);
   const end = start + durationHours * 60;
   if (start >= sunrise && end <= sunset - DESCENT_MIN) return "nature";
-  return start <= sunset - 60 && end >= sunset + 10 ? "sunset" : "old-and-new-town";
+  return start <= sunset - 60 && end >= sunset + 10
+    ? "sunset"
+    : "old-and-new-town";
 };
 
 // "Not likely" rather than "no rain", because a day only counts as wet from a 50% chance
 /** Why we picked this walk. Reads the planned stops, so it never promises something they don't have. */
-export const explainPick = ({ theme, date, weather, itinerary, origin }: Tour) => {
-  const places = [...(origin ? [origin] : []), ...itinerary.map((i) => i.location)];
+export const explainPick = ({
+  theme,
+  date,
+  weather,
+  itinerary,
+  origin,
+}: Tour) => {
+  const places = [
+    ...(origin ? [origin] : []),
+    ...itinerary.map((i) => i.location),
+  ];
   if (!weather.available)
     // A visitor can ask for a place, or start from one, that isn't part of this theme
     return places.every((l) => l.themes.includes(theme))

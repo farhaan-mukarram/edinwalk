@@ -1,7 +1,9 @@
-import React from 'react';
+import React from "react";
 
 /** Shown instead of a blank page if the app crashes. React only offers this for classes. */
-export class ErrorScreen extends React.Component<{ children: React.ReactNode }> {
+export class ErrorScreen extends React.Component<{
+  children: React.ReactNode;
+}> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -12,8 +14,12 @@ export class ErrorScreen extends React.Component<{ children: React.ReactNode }> 
     if (!this.state.failed) return this.props.children;
     return (
       <main role="alert" className="mx-auto max-w-xl space-y-4 px-5 py-16">
-        <h1 className="text-4xl leading-tight font-extrabold">Something went wrong</h1>
-        <p className="text-lg">Your walk couldn't be shown. Starting again usually fixes it.</p>
+        <h1 className="text-4xl leading-tight font-extrabold">
+          Something went wrong
+        </h1>
+        <p className="text-lg">
+          Your walk couldn't be shown. Starting again usually fixes it.
+        </p>
         {/* Leaves out the walk in the address, in case that's the cause */}
         <a
           href={window.location.pathname}

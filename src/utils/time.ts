@@ -1,4 +1,5 @@
-export const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+export const toMinutes = (time: string) =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 export const toTime = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -12,7 +13,9 @@ export const edinburghClock = (time: Date) => inEdinburgh(time).slice(11, 16);
 export const today = (now = new Date()) => inEdinburgh(now).slice(0, 10);
 
 const nextHalfHour = (now: Date) =>
-  toTime(Math.min(23.5 * 60, Math.ceil(toMinutes(edinburghClock(now)) / 30) * 30));
+  toTime(
+    Math.min(23.5 * 60, Math.ceil(toMinutes(edinburghClock(now)) / 30) * 30),
+  );
 
 export const hasPassed = (date: string, startTime: string, now = new Date()) =>
   date < today(now) || (date === today(now) && startTime < edinburghClock(now));
@@ -23,7 +26,9 @@ export const notPast = (date: string, startTime: string, now = new Date()) =>
 
 export const tomorrowStart = (now = new Date()) => ({
   // By date, not by 24 hours: a day is 23 hours long when the clocks go forward
-  date: new Date(Date.parse(today(now)) + 86_400_000).toISOString().slice(0, 10),
+  date: new Date(Date.parse(today(now)) + 86_400_000)
+    .toISOString()
+    .slice(0, 10),
   startTime: "10:00",
 });
 

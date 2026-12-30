@@ -1,4 +1,4 @@
-export type Theme = 'nature' | 'dark-history' | 'old-and-new-town' | 'sunset';
+export type Theme = "nature" | "dark-history" | "old-and-new-town" | "sunset";
 
 export interface ThemeDetail {
   id: Theme;

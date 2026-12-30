@@ -1,11 +1,18 @@
-type Reply = { id: number; chosen: string[]; error?: undefined } | { id: number; error: string };
+type Reply =
+  | { id: number; chosen: string[]; error?: undefined }
+  | { id: number; error: string };
 
 let worker: Worker | undefined;
 let count = 0;
-const waiting = new Map<number, { resolve: (chosen: string[]) => void; reject: (error: Error) => void }>();
+const waiting = new Map<
+  number,
+  { resolve: (chosen: string[]) => void; reject: (error: Error) => void }
+>();
 
 const startWorker = () => {
-  const started = new Worker(new URL("./solver.worker.ts", import.meta.url), { type: "module" });
+  const started = new Worker(new URL("./solver.worker.ts", import.meta.url), {
+    type: "module",
+  });
   // A worker that failed to load never recovers, so the next walk starts a new one
   const fail = (message: string) => {
     waiting.forEach(({ reject }) => reject(new Error(message)));

@@ -17,4 +17,7 @@ export const climbBetween = (a: string, b: string) => {
 
 /** Scarf's rule: a metre up takes as long as about 8 on the flat. */
 export const walkMin = (a: string, b: string) =>
-  Math.ceil((metresBetween(a, b) + 8 * climbBetween(a, b)) / ((WALKING_KMH * 1000) / 60));
+  Math.ceil(
+    (metresBetween(a, b) + 8 * climbBetween(a, b)) /
+      ((WALKING_KMH * 1000) / 60),
+  );

@@ -10,7 +10,14 @@ import { WalkOptions } from "./components/WalkOptions";
 import type { Options, Selection, Theme, Tour } from "./types";
 import { daylight } from "./utils/daylight";
 import { formatDate } from "./utils/format";
-import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, type Place } from "./utils/share";
+import {
+  addressQuery,
+  fromQuery,
+  fromSaved,
+  isWalkLink,
+  shareQuery,
+  type Place,
+} from "./utils/share";
 import { defaultStart, hasPassed, today, toTime } from "./utils/time";
 import { useWalk } from "./utils/useWalk";
 import { WALKING_KMH } from "./utils/walking";
@@ -33,8 +40,12 @@ function App() {
   const [saved] = React.useState(() => fromSaved(window.history.state));
   // A form where nothing fits is in the address too, but its saved choices say more
   const shared = saved?.view === "pick" ? null : link;
-  const [badLink, setBadLink] = React.useState(!link && isWalkLink(window.location.search));
-  const [view, setView] = React.useState<Place["view"]>(shared ? "walk" : (saved?.view ?? "pick"));
+  const [badLink, setBadLink] = React.useState(
+    !link && isWalkLink(window.location.search),
+  );
+  const [view, setView] = React.useState<Place["view"]>(
+    shared ? "walk" : (saved?.view ?? "pick"),
+  );
   const [about, setAbout] = React.useState(saved?.about ?? false);
   const [selected, setSelected] = React.useState<Selection | null>(null);
   const [options, setOptions] = React.useState<Options>(() => ({
@@ -50,8 +61,14 @@ function App() {
       stops: shared.stops,
     }),
   }));
-  const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? saved?.chosen ?? null); // null means our pick
-  const { plan, tour, tipsLoading, checking, failed, retry } = useWalk(options, chosen, view === "walk");
+  const [chosen, setChosen] = React.useState<Theme | null>(
+    shared?.theme ?? saved?.chosen ?? null,
+  ); // null means our pick
+  const { plan, tour, tipsLoading, checking, failed, retry } = useWalk(
+    options,
+    chosen,
+    view === "walk",
+  );
   const { date } = options;
 
   const title = React.useRef<HTMLHeadingElement>(null);
@@ -106,10 +123,14 @@ function App() {
 
   // A page can stay open past the start time, or past midnight. These only redraw it when the answer changes.
   const currentDate = React.useSyncExternalStore(everyMinute, () => today());
-  const passed = React.useSyncExternalStore(everyMinute, () => !!tour && hasPassed(date, tour.start));
+  const passed = React.useSyncExternalStore(
+    everyMinute,
+    () => !!tour && hasPassed(date, tour.start),
+  );
 
   const day = date === currentDate ? "today" : formatDate(date);
-  const heading = chosen === null ? `Our pick for ${day}` : day === "today" ? "Today" : day;
+  const heading =
+    chosen === null ? `Our pick for ${day}` : day === "today" ? "Today" : day;
 
   const changeOptions = (next: Options) => {
     setBadLink(false);
@@ -119,7 +140,9 @@ function App() {
   const intro = plan && tour && (
     <>
       <div className="space-y-1" aria-live="polite">
-        <p className="font-semibold text-muted-foreground">{checking ? "Planning your walk…" : heading}</p>
+        <p className="font-semibold text-muted-foreground">
+          {checking ? "Planning your walk…" : heading}
+        </p>
         <h1
           id="walk"
           ref={title}
@@ -128,33 +151,37 @@ function App() {
         >
           {plan.theme.label}
         </h1>
-        <p className="pt-1 text-lg leading-snug">{plan.reason ?? plan.theme.description}</p>
-        {view === "pick" && !empty && <p className="pt-1 font-bold lg:sr-only">{summary(tour)}</p>}
+        <p className="pt-1 text-lg leading-snug">
+          {plan.reason ?? plan.theme.description}
+        </p>
+        {view === "pick" && !empty && (
+          <p className="pt-1 font-bold lg:sr-only">{summary(tour)}</p>
+        )}
       </div>
 
       {badLink && view === "pick" && (
         <p role="status" className="border-l-4 border-foreground pl-3">
-          This link doesn't work, so here's our pick instead. If someone sent it to you, ask them to
-          share it again.
+          This link doesn't work, so here's our pick instead. If someone sent it
+          to you, ask them to share it again.
         </p>
       )}
       {tour.replanned && !empty && (
         <p role="status" className="border-l-4 border-foreground pl-3">
-          The shared stops no longer all fit, so this walk has different ones. Check with whoever
-          sent it before you meet.
+          The shared stops no longer all fit, so this walk has different ones.
+          Check with whoever sent it before you meet.
         </p>
       )}
       {tour.hoursUnknown && (
         <p role="status" className="border-l-4 border-foreground pl-3">
-          We couldn't look up opening times, so this walk only has places that never close. Refresh
-          to try again.
+          We couldn't look up opening times, so this walk only has places that
+          never close. Refresh to try again.
         </p>
       )}
       {passed && !empty && (
         <p className="border-l-4 border-foreground pl-3">
           This walk was due to start at {tour.start}
-          {date < currentDate && ` on ${formatDate(date)}`}. If you haven't set off, change the{" "}
-          {date < currentDate ? "date" : "start time"}.
+          {date < currentDate && ` on ${formatDate(date)}`}. If you haven't set
+          off, change the {date < currentDate ? "date" : "start time"}.
         </p>
       )}
     </>
@@ -162,7 +189,9 @@ function App() {
 
   const progress = failed ? (
     <div role="alert" className="space-y-4 text-lg">
-      <p className="font-semibold">We couldn't plan this walk. Check your connection and try again.</p>
+      <p className="font-semibold">
+        We couldn't plan this walk. Check your connection and try again.
+      </p>
       <Button
         size="lg"
         onClick={() => {
@@ -174,11 +203,18 @@ function App() {
       </Button>
     </div>
   ) : (
-    <p role="status" className="text-lg">Planning your walk…</p>
+    <p role="status" className="text-lg">
+      Planning your walk…
+    </p>
   );
 
   const navLinks = (className: string) =>
-    ([["pick", "Your walk"], ["about", "About"]] as const).map(([id, label]) => (
+    (
+      [
+        ["pick", "Your walk"],
+        ["about", "About"],
+      ] as const
+    ).map(([id, label]) => (
       <button
         key={id}
         onClick={() => {
@@ -208,7 +244,11 @@ function App() {
           </a>
         )}
         <span className="flex items-center gap-2.5 text-xl font-extrabold">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-9 max-[359px]:hidden" />
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            className="size-9 max-[359px]:hidden"
+          />
           EdinWalk
         </span>
         <nav className="flex gap-1">
@@ -245,14 +285,19 @@ function App() {
                   title={`${plan.theme.label} walk in Edinburgh`}
                   query={shareQuery(plan.preferences, plan.tour)}
                 >
-                  <Button variant="outline" className="h-12" onClick={() => goTo({ view: "pick" })}>
+                  <Button
+                    variant="outline"
+                    className="h-12"
+                    onClick={() => goTo({ view: "pick" })}
+                  >
                     Change this walk
                   </Button>
                 </ShareButton>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
                   <dt className="text-muted-foreground">Walk</dt>
                   <dd>
-                    {tour.itinerary.length} {tour.itinerary.length === 1 ? "stop" : "stops"} and{" "}
+                    {tour.itinerary.length}{" "}
+                    {tour.itinerary.length === 1 ? "stop" : "stops"} and{" "}
                     {tour.totalDistanceKm} km on foot
                   </dd>
                   <dt className="text-muted-foreground">Time</dt>
@@ -309,10 +354,17 @@ function App() {
                     </Button>
                   )}
                 </div>
-                {!empty && <PhotoGrid tour={tour} className="max-lg:order-first max-lg:-mx-5 sm:max-lg:-mx-10" />}
+                {!empty && (
+                  <PhotoGrid
+                    tour={tour}
+                    className="max-lg:order-first max-lg:-mx-5 sm:max-lg:-mx-10"
+                  />
+                )}
               </>
             ) : (
-              <div className={cn("pt-6", !failed && "min-h-[34rem]")}>{progress}</div>
+              <div className={cn("pt-6", !failed && "min-h-[34rem]")}>
+                {progress}
+              </div>
             )}
           </div>
 
@@ -331,18 +383,27 @@ function App() {
               {!empty && <LeftOut tour={tour} />}
               {!empty && <WalkStats tour={tour} />}
               <div className="grid gap-8 border-t pt-7 lg:grid-cols-2 lg:gap-12">
-                <StopList tour={tour} options={options} onChange={changeOptions} />
+                <StopList
+                  tour={tour}
+                  options={options}
+                  onChange={changeOptions}
+                />
                 <div className="overflow-hidden rounded-2xl border lg:sticky lg:top-20 lg:self-start">
                   <div className="h-60 sm:h-88">
-                    <TourMap stops={tour.itinerary} origin={tour.origin} selected={null} />
+                    <TourMap
+                      stops={tour.itinerary}
+                      origin={tour.origin}
+                      selected={null}
+                    />
                   </div>
                   {!empty && (
                     <div className="space-y-2 pt-4 pb-5 [&_figcaption]:px-5">
                       <h2 className="px-5 text-2xl font-extrabold">Hills</h2>
                       <WalkProfile tour={tour} />
                       <p className="px-5 text-sm text-muted-foreground">
-                        Times assume an easy {WALKING_KMH} km an hour on the flat. Want to take it
-                        slower? Choose less time for a shorter walk.
+                        Times assume an easy {WALKING_KMH} km an hour on the
+                        flat. Want to take it slower? Choose less time for a
+                        shorter walk.
                       </p>
                     </div>
                   )}

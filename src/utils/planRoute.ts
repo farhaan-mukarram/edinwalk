@@ -38,32 +38,52 @@ export interface RouteInput {
 const walkTo = (input: RouteInput, from: string | undefined, to: string) =>
   from === undefined || from === to ? 0 : input.walkMin(from, to);
 
-const visit = (input: RouteInput, from: string | undefined, now: number, stop: Candidate): Visit | null => {
+const visit = (
+  input: RouteInput,
+  from: string | undefined,
+  now: number,
+  stop: Candidate,
+): Visit | null => {
   if (!stop.open || (from === undefined && stop.cantBeFirst)) return null;
   if (from !== stop.id && now < (stop.setOffFrom ?? -Infinity)) return null;
   const walkMin = walkTo(input, from, stop.id);
   const arrive = Math.max(now + walkMin, stop.open.from);
   if (arrive - walkMin - now > input.maxWait) return null;
   const leave = arrive + stop.visitMin;
-  return leave <= Math.min(stop.open.to, input.end) ? { id: stop.id, walkMin, arrive, leave } : null;
+  return leave <= Math.min(stop.open.to, input.end)
+    ? { id: stop.id, walkMin, arrive, leave }
+    : null;
 };
 
-const timeFrom = (input: RouteInput, start: number, ids: string[]): Visit[] | null => {
+const timeFrom = (
+  input: RouteInput,
+  start: number,
+  ids: string[],
+): Visit[] | null => {
   const route: Visit[] = [];
   let stop: Candidate | undefined;
   for (const id of ids) {
     stop = input.candidates.find((c) => c.id === id);
     const last = route.at(-1);
-    const next = stop && visit(input, last?.id ?? input.origin, last?.leave ?? start, stop);
+    const next =
+      stop &&
+      visit(input, last?.id ?? input.origin, last?.leave ?? start, stop);
     if (!next) return null;
     route.push(next);
   }
-  return route.length && route.at(-1)!.leave + (stop?.walkBackMin ?? 0) > input.end ? null : route;
+  return route.length &&
+    route.at(-1)!.leave + (stop?.walkBackMin ?? 0) > input.end
+    ? null
+    : route;
 };
 
 /** Times a fixed list of stops, or returns null if any of them no longer fits. */
 export const timeRoute = (input: RouteInput, ids: string[]): Visit[] | null => {
-  for (let start = input.late ? input.end : input.start; start >= input.start; start--) {
+  for (
+    let start = input.late ? input.end : input.start;
+    start >= input.start;
+    start--
+  ) {
     const route = timeFrom(input, start, ids);
     if (route) return route;
   }
@@ -99,7 +119,9 @@ const writeModel = (input: RouteInput, stops: Candidate[]) => {
   };
 
   const earliest = stops.map((s) => Math.max(0, after(s.open!.from)));
-  const latest = stops.map((s) => Math.min(length, after(s.open!.to)) - s.visitMin);
+  const latest = stops.map(
+    (s) => Math.min(length, after(s.open!.to)) - s.visitMin,
+  );
   const into = stops.map((): string[] => []);
   const outOf = stops.map((): string[] => []);
   const firsts: string[] = [];
@@ -114,7 +136,13 @@ const writeModel = (input: RouteInput, stops: Candidate[]) => {
     atMost(`at_${i}`, earliest[i], `wait_${i}`, latest[i]);
 
     /** The time from leaving one place to the start of this visit: the walk, and any wait */
-    const arrive = (since: string, gap: number, when: string, sinceMin: number, sinceMax: number) => {
+    const arrive = (
+      since: string,
+      gap: number,
+      when: string,
+      sinceMin: number,
+      sinceMax: number,
+    ) => {
       atLeast(`at_${i} - ${since}`, gap, when, earliest[i] - sinceMax);
       atMost(`at_${i} - ${since} - ${wait}`, gap, when, latest[i] - sinceMin);
     };
@@ -126,7 +154,8 @@ const writeModel = (input: RouteInput, stops: Candidate[]) => {
       into[i].push(first);
       minutes.push(`${walk} ${first}`);
       arrive("setOff", walk, first, 0, latestStart);
-      if (input.origin !== stop.id) atLeast("setOff", after(stop.setOffFrom ?? input.start), first, 0);
+      if (input.origin !== stop.id)
+        atLeast("setOff", after(stop.setOffFrom ?? input.start), first, 0);
     }
 
     const last = choice(`last_${i}`);
@@ -143,11 +172,19 @@ const writeModel = (input: RouteInput, stops: Candidate[]) => {
       outOf[j].push(go);
       minutes.push(`${walk} ${go}`);
       arrive(`at_${j}`, from.visitMin + walk, go, earliest[j], latest[j]);
-      atLeast(`at_${j}`, after(stop.setOffFrom ?? input.start) - from.visitMin, go, earliest[j]);
+      atLeast(
+        `at_${j}`,
+        after(stop.setOffFrom ?? input.start) - from.visitMin,
+        go,
+        earliest[j],
+      );
     });
   });
 
-  const oneWay = (names: string[], i: number) => rules.push(`${[...names, `- visit_${i}`].join(" + ").replace("+ -", "-")} = 0`);
+  const oneWay = (names: string[], i: number) =>
+    rules.push(
+      `${[...names, `- visit_${i}`].join(" + ").replace("+ -", "-")} = 0`,
+    );
   stops.forEach((_, i) => {
     oneWay(into[i], i);
     oneWay(outOf[i], i);
@@ -158,7 +195,8 @@ const writeModel = (input: RouteInput, stops: Candidate[]) => {
   const goes = new Set(choices);
   stops.forEach((_, i) =>
     stops.forEach((_, j) => {
-      if (goes.has(`go_${i}_${j}`) && goes.has(`go_${j}_${i}`)) rules.push(`go_${i}_${j} + go_${j}_${i} - visit_${i} <= 0`);
+      if (goes.has(`go_${i}_${j}`) && goes.has(`go_${j}_${i}`))
+        rules.push(`go_${i}_${j} + go_${j}_${i} - visit_${i} <= 0`);
     }),
   );
 
@@ -179,11 +217,18 @@ End`;
 export const planRoute = async (input: RouteInput): Promise<Visit[]> => {
   const stops = input.candidates.filter(
     ({ open, value, visitMin }) =>
-      open && value > 0 && Math.max(open.from, input.start) + visitMin <= Math.min(open.to, input.end),
+      open &&
+      value > 0 &&
+      Math.max(open.from, input.start) + visitMin <=
+        Math.min(open.to, input.end),
   );
   if (!stops.length) return [];
   const chosen = await solve(writeModel(input, stops));
-  const next = new Map(chosen.filter((name) => name.startsWith("go_")).map((name) => name.split("_").slice(1) as [string, string]));
+  const next = new Map(
+    chosen
+      .filter((name) => name.startsWith("go_"))
+      .map((name) => name.split("_").slice(1) as [string, string]),
+  );
   const ids: string[] = [];
   let at = chosen.find((name) => name.startsWith("first_"))?.split("_")[1];
   while (at !== undefined) {
@@ -191,6 +236,7 @@ export const planRoute = async (input: RouteInput): Promise<Visit[]> => {
     at = next.get(at);
   }
   const route = timeRoute(input, ids);
-  if (!route) throw new Error(`HiGHS planned a walk that breaks the rules: ${ids}`);
+  if (!route)
+    throw new Error(`HiGHS planned a walk that breaks the rules: ${ids}`);
   return route;
 };

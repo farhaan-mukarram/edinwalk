@@ -41,9 +41,12 @@ export const getForecast = async (date: string): Promise<Forecast | string> => {
   });
 
   try {
-    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, {
-      signal: AbortSignal.timeout(4000),
-    });
+    const res = await fetch(
+      `https://api.open-meteo.com/v1/forecast?${params}`,
+      {
+        signal: AbortSignal.timeout(4000),
+      },
+    );
     // The date is already validated, so a 400 means it is beyond the forecast range.
     if (res.status === 400) return NO_FORECAST;
     if (!res.ok) throw new Error(`Open-Meteo returned ${res.status}`);
@@ -55,22 +58,30 @@ export const getForecast = async (date: string): Promise<Forecast | string> => {
 };
 
 /** The weather between two times, in minutes since midnight. */
-export const weatherDuring = (forecast: Forecast | string, { start, end }: { start: number; end: number }): Weather => {
-  if (typeof forecast === "string") return { available: false, summary: forecast };
+export const weatherDuring = (
+  forecast: Forecast | string,
+  { start, end }: { start: number; end: number },
+): Weather => {
+  if (typeof forecast === "string")
+    return { available: false, summary: forecast };
   // Each value covers the hour before it, so a walk from 14:00 to 16:00 needs 15:00 and 16:00
   const first = Math.min(23, Math.floor(start / 60) + 1);
   const last = Math.min(23, Math.ceil(end / 60));
-  const known = (hours: (number | null)[]) => hours.slice(first, last + 1).filter((v) => v !== null);
+  const known = (hours: (number | null)[]) =>
+    hours.slice(first, last + 1).filter((v) => v !== null);
   const codes = known(forecast.weather_code);
   const temperatures = known(forecast.temperature_2m);
   // The last day of a forecast can stop partway through
-  if (Math.min(codes.length, temperatures.length) < last - first + 1) return { available: false, summary: NO_FORECAST };
+  if (Math.min(codes.length, temperatures.length) < last - first + 1)
+    return { available: false, summary: NO_FORECAST };
 
   const code = Math.max(...codes); // higher codes are worse weather
   const min = Math.round(Math.min(...temperatures));
   const max = Math.round(Math.max(...temperatures));
   const chances = known(forecast.precipitation_probability);
-  const chance = chances.length ? `, ${Math.max(...chances)}% chance of rain or snow` : "";
+  const chance = chances.length
+    ? `, ${Math.max(...chances)}% chance of rain or snow`
+    : "";
   return {
     available: true,
     summary: `${describeCode(code)}, ${min === max ? "" : `${min} to `}${max}°C${chance}`,

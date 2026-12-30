@@ -1,6 +1,12 @@
 import React from "react";
 import { THEMES } from "../data/mockData";
-import type { Options, Theme, ThemeDetail, Tour, TourPreferences } from "../types";
+import type {
+  Options,
+  Theme,
+  ThemeDetail,
+  Tour,
+  TourPreferences,
+} from "../types";
 import { getForecast } from "./conditions";
 import { getOpeningTimes, type OpeningTimes } from "./openingHours";
 import { stopSolving } from "./solver";
@@ -24,13 +30,25 @@ interface Plan extends Awaited<ReturnType<typeof planWalk>> {
  * Until the new walk is ready (`checking`), `plan` and `tour` are still the old one.
  * `tour` is the planned walk, with tips once they arrive. Tips cost money, so they wait until `started`.
  */
-export const useWalk = (options: Options, chosen: Theme | null, started: boolean) => {
-  const [forecast, setForecast] = React.useState<{ date: string; hours: Awaited<ReturnType<typeof getForecast>> } | null>(null);
+export const useWalk = (
+  options: Options,
+  chosen: Theme | null,
+  started: boolean,
+) => {
+  const [forecast, setForecast] = React.useState<{
+    date: string;
+    hours: Awaited<ReturnType<typeof getForecast>>;
+  } | null>(null);
   const [times, setTimes] = React.useState<OpeningTimes | null>(null);
   const [plan, setPlan] = React.useState<Plan | null>(null);
-  const [failure, setFailure] = React.useState<{ request: Request; attempt: number } | null>(null);
+  const [failure, setFailure] = React.useState<{
+    request: Request;
+    attempt: number;
+  } | null>(null);
   const [attempt, setAttempt] = React.useState(0);
-  const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(null);
+  const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(
+    null,
+  );
   const tipsRequested = React.useRef<Tour | null>(null);
 
   // The same object until a choice really changes, so going Back to the same ones doesn't plan or ask for tips again
@@ -61,7 +79,12 @@ export const useWalk = (options: Options, chosen: Theme | null, started: boolean
       (walk) => {
         if (stale) return;
         const theme = THEMES.find((t) => t.id === walk.tour.theme)!;
-        setPlan({ ...walk, request, preferences: { ...request.options, theme: theme.id }, theme });
+        setPlan({
+          ...walk,
+          request,
+          preferences: { ...request.options, theme: theme.id },
+          theme,
+        });
       },
       (error) => {
         console.error("Planning failed:", error);
@@ -75,10 +98,18 @@ export const useWalk = (options: Options, chosen: Theme | null, started: boolean
   }, [forecast, times, request, date, attempt]);
 
   React.useEffect(() => {
-    if (!started || !plan || checking || !plan.tour.itinerary.length || tipsRequested.current === plan.tour) return;
+    if (
+      !started ||
+      !plan ||
+      checking ||
+      !plan.tour.itinerary.length ||
+      tipsRequested.current === plan.tour
+    )
+      return;
     tipsRequested.current = plan.tour;
     addTips(plan.tour, plan.preferences).then((result) => {
-      if (tipsRequested.current === plan.tour) setTips({ for: plan.tour, result });
+      if (tipsRequested.current === plan.tour)
+        setTips({ for: plan.tour, result });
     });
   }, [started, plan, checking]);
 

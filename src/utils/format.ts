@@ -6,15 +6,24 @@ export const formatDuration = (mins: number) => {
 };
 
 /** How to get from the last stop to this one, or an empty string if there's nothing to do */
-export const formatGettingThere = ({ walkMin, waitMin }: { walkMin: number; waitMin: number }) =>
-  [walkMin > 0 && `${formatDuration(walkMin)} walk`, waitMin > 0 && `${formatDuration(waitMin)} wait`]
+export const formatGettingThere = ({
+  walkMin,
+  waitMin,
+}: {
+  walkMin: number;
+  waitMin: number;
+}) =>
+  [
+    walkMin > 0 && `${formatDuration(walkMin)} walk`,
+    waitMin > 0 && `${formatDuration(waitMin)} wait`,
+  ]
     .filter(Boolean)
-    .join(', then ');
+    .join(", then ");
 
 export const formatDate = (date: string) =>
-  new Date(date).toLocaleDateString('en-GB', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    timeZone: 'UTC',
+  new Date(date).toLocaleDateString("en-GB", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
   });
