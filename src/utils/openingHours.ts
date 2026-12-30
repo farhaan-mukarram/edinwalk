@@ -9,44 +9,14 @@ export type OpeningTimes = Record<string, OpeningHours>;
 
 const DAY = 24 * 60 * 60 * 1000;
 const SAVED = "opening-hours";
-const savedSchema = z.object({
-  at: z.number(),
-  tags: z.record(z.string(), z.string()),
-});
-const overpassSchema = z.object({
-  remark: z.undefined().optional(), // it gave up partway, so some places are missing
-  elements: z.array(
-    z.object({
-      type: z.string(),
-      id: z.number(),
-      tags: z.object({ opening_hours: z.string().optional() }).optional(),
-    }),
-  ),
-});
+const tagsSchema = z.record(z.string(), z.string());
+const savedSchema = z.object({ at: z.number(), tags: tagsSchema });
 
-/** OpenStreetMap's opening hours, by its own ids. */
+/** Asks our own server, server/api/hours.get.ts, for OpenStreetMap's opening hours by its own ids. */
 const lookUp = async (now: number) => {
-  const ids = EDINBURGH_LOCATIONS.flatMap((l) => (l.osm ? [l.osm] : [])).map(
-    (osm) => `${osm.replace("/", "(")});`,
-  );
-  const res = await fetch("https://overpass-api.de/api/interpreter", {
-    method: "POST",
-    body: new URLSearchParams({
-      data: `[out:json][timeout:4];(${ids.join("")});out tags;`,
-    }),
-    signal: AbortSignal.timeout(4000),
-  });
-  if (!res.ok) throw new Error(`Overpass returned ${res.status}`);
-  const { elements } = overpassSchema.parse(await res.json());
-  const tags = Object.fromEntries(
-    elements.flatMap((e) =>
-      e.tags?.opening_hours
-        ? [[`${e.type}/${e.id}`, e.tags.opening_hours] as const]
-        : [],
-    ),
-  );
-  if (!Object.keys(tags).length)
-    throw new Error("Overpass returned no opening hours");
+  const res = await fetch("/api/hours", { signal: AbortSignal.timeout(4000) });
+  if (!res.ok) throw new Error(`Opening hours returned ${res.status}`);
+  const tags = tagsSchema.parse(await res.json());
   try {
     localStorage.setItem(SAVED, JSON.stringify({ at: now, tags }));
   } catch {

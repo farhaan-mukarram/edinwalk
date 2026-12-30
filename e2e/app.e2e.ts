@@ -38,20 +38,10 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime("2027-01-13T10:00:00Z"); // a Wednesday
   // Nothing may reach a real service. Later routes win, so tests can answer for one.
   await page.route(
-    (url) => url.hostname !== "localhost" || url.pathname === "/api/tips",
+    (url) => url.hostname !== "localhost" || url.pathname.startsWith("/api/"),
     (route) => route.abort(),
   );
-  await page.route("https://overpass-api.de/**", (route) =>
-    route.fulfill({
-      headers: cors,
-      json: {
-        elements: Object.entries(TAGS).map(([osm, opening_hours]) => {
-          const [type, id] = osm.split("/");
-          return { type, id: Number(id), tags: { opening_hours } };
-        }),
-      },
-    }),
-  );
+  await page.route("**/api/hours", (route) => route.fulfill({ json: TAGS }));
   await page.route("https://api.open-meteo.com/**", async (route) => {
     await new Promise((done) => setTimeout(done, 300)); // slow enough to see the old forecast in use
     const day = (value: number) => Array(24).fill(value);
@@ -71,7 +61,7 @@ test.beforeEach(async ({ page }) => {
 test("without opening hours, still gives a walk and says what's missing", async ({
   page,
 }) => {
-  await page.route("https://overpass-api.de/**", (route) => route.abort());
+  await page.route("**/api/hours", (route) => route.abort());
   await page.goto(
     "?theme=dark-history&date=2027-01-20&time=10:00&hours=3&include=surgeons-hall",
   );
@@ -198,7 +188,7 @@ test("opens on a finished walk, and asks for AI tips only once it's opened", asy
   expect(calls).toHaveLength(1);
 });
 
-test("the real tips address answers, and refuses a request without a walk", async ({
+test("the real server addresses answer, and refuse a bad request", async ({
   request,
 }) => {
   const res = await request.get("/api/tips"); // refused before it could reach OpenAI
@@ -206,6 +196,9 @@ test("the real tips address answers, and refuses a request without a walk", asyn
   expect(await res.json()).toEqual({
     error: "Not a walk we can write tips for",
   });
+  const hours = await request.get("/api/hours?x=1"); // refused before it could reach Overpass
+  expect(hours.status()).toBe(400);
+  expect(await hours.json()).toEqual({ error: "Takes no options" });
 });
 
 test("keeps the walk when the AI fails", async ({ page }) => {

@@ -1,5 +1,6 @@
 import { generateText } from "ai";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import hoursHandler from "../../server/api/hours.get";
 import tipsHandler from "../../server/api/tips.get";
 import type { Tour, TourPreferences, Weather } from "../types";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
@@ -786,7 +787,12 @@ test("opening hours are looked up once a day, and a saved copy is used without w
   const lookup = vi.fn(async () =>
     Response.json({ elements: [...elements, { type: "way", id: 1 }] }),
   );
-  vi.stubGlobal("fetch", lookup);
+  // The browser asks our server, and our server asks Overpass
+  const ask = (url: string) =>
+    hoursHandler.fetch(new Request(new URL(url, "http://localhost")));
+  vi.stubGlobal("fetch", (url: string) =>
+    url.startsWith("/") ? ask(url) : lookup(),
+  );
   const day = 24 * 60 * 60 * 1000;
   const known = Object.keys(times);
   // It gave up partway, so don't save what it has
@@ -806,6 +812,16 @@ test("opening hours are looked up once a day, and a saved copy is used without w
   expect(lookup).toHaveBeenCalledTimes(3);
   lookup.mockResolvedValue(new Response("busy", { status: 504 }));
   expect(await getOpeningTimes(40 * day)).toEqual({}); // too old to trust
+
+  // Only a good answer is kept, and nothing extra gets around the kept one
+  expect((await ask("/api/hours")).headers.get("Cache-Control")).toBeNull();
+  lookup.mockResolvedValue(Response.json({ elements }));
+  const good = await ask("/api/hours");
+  expect(good.headers.get("Cache-Control")).toContain("s-maxage=86400");
+  expect(await good.json()).toEqual(TAGS);
+  lookup.mockClear();
+  expect((await ask("/api/hours?x=1")).status).toBe(400);
+  expect(lookup).not.toHaveBeenCalled();
 });
 
 test("a sunset walk shows the weather for its own hours, whoever picked it", async () => {
