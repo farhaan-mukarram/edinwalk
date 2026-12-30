@@ -10,7 +10,6 @@ const linkSchema = z.object({
   theme: z.enum(THEMES.map((t) => t.id)),
   date: z.iso.date(),
   hours: z.coerce.number().pipe(z.literal([1, 2, 3, 4, 6])),
-  pace: z.enum(["relaxed", "moderate", "brisk"]),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default("10:00"),
   start: placeId.optional(),
   include: placeId.optional(),
@@ -26,7 +25,6 @@ export const toQuery = (p: TourPreferences) =>
     date: p.date,
     time: p.startTime,
     hours: String(p.durationHours),
-    pace: p.pace,
     ...(p.startPoint && { start: p.startPoint }),
     ...(p.mustInclude && { include: p.mustInclude }),
     ...(p.stops?.length && { stops: p.stops.join(",") }),
@@ -47,8 +45,8 @@ export const isWalkLink = (query: string) => new URLSearchParams(query).has("the
 export const fromQuery = (query: string, now = new Date()): TourPreferences | null => {
   const link = linkSchema.safeParse(Object.fromEntries(new URLSearchParams(query)));
   if (!link.success) return null;
-  const { theme, date, time, hours, pace, start, include, stops } = link.data;
-  const walk = { theme, date, startTime: time, pace, durationHours: hours, startPoint: start, mustInclude: include, stops };
+  const { theme, date, time, hours, start, include, stops } = link.data;
+  const walk = { theme, date, startTime: time, durationHours: hours, startPoint: start, mustInclude: include, stops };
   if (date >= today(now)) return walk;
   const moved = { ...walk, ...defaultStart(now) };
   return buildTour(moved, { available: false, summary: "" }).itinerary.length

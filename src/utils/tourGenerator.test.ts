@@ -17,7 +17,6 @@ const prefs: TourPreferences = {
   startPoint: "edinburgh-castle",
   theme: "old-and-new-town",
   durationHours: 3,
-  pace: "moderate",
   date: "2099-06-01",
   startTime: "10:00",
 };
@@ -218,19 +217,13 @@ test("a walk left open overnight has passed, even if it's now earlier in the day
   expect(hasPassed("2026-12-31", "08:00", morning)).toBe(false);
 });
 
-test("a guided tour takes the same time at any pace", () => {
-  for (const pace of ["relaxed", "brisk"] as const) {
-    const tour = buildTour({ ...prefs, startPoint: undefined, theme: "dark-history", pace, stops: ["mary-kings-close"] }, dry);
-    expect(tour.itinerary.map((i) => i.visitMin)).toEqual([60]);
-  }
-});
-
 test("a shared link rebuilds the same walk", () => {
   expect(fromQuery(toQuery(prefs), now)).toEqual(prefs);
   const asked = { ...prefs, mustInclude: "botanic-garden", stops: ["botanic-garden", "dean-village"] };
   expect(fromQuery(toQuery(asked), now)).toEqual(asked);
   const noStart = { ...prefs, startPoint: undefined };
   expect(fromQuery(toQuery(noStart), now)).toEqual(noStart);
+  expect(fromQuery(`${toQuery(prefs)}&pace=brisk`, now)).toEqual(prefs); // links from when pace was a choice
 });
 
 test("a shared link keeps its stops when the forecast changes, and replans if one has shut", () => {
@@ -300,14 +293,14 @@ test("every place has a credited photo", () => {
 
 test("a place asked for goes later in the walk rather than being left out for a long wait", () => {
   const plan = (o: Partial<TourPreferences>) =>
-    buildTour({ theme: "dark-history", date: "2027-01-20", startTime: "09:00", durationHours: 2, pace: "moderate", ...o }, dry);
+    buildTour({ theme: "dark-history", date: "2027-01-20", startTime: "09:00", durationHours: 2, ...o }, dry);
   expect(plan({ mustInclude: "national-gallery" }).leftOut).toBeUndefined();
   expect(plan({ mustInclude: "edinburgh-castle", date: "2027-06-16", startTime: "08:00", durationHours: 3 }).leftOut).toBeUndefined();
   expect(plan({ mustInclude: "princes-street-gardens", theme: "sunset", date: "2027-04-20", durationHours: 3 }).leftOut).toBeUndefined();
 });
 
 test("asking for a place never moves the walk to sunset, or outdoors in the rain", () => {
-  const options = { date: "2027-01-20", startTime: "07:00", durationHours: 1, pace: "moderate" } as const;
+  const options = { date: "2027-01-20", startTime: "07:00", durationHours: 1 } as const;
   const early = recommendTour({ ...options, mustInclude: "old-calton-burial-ground" }, { ...dry, wet: true });
   expect(early.tour.theme).not.toBe("sunset");
   const wet = recommendTour({ ...options, startTime: "10:00", durationHours: 2, mustInclude: "calton-hill" }, { ...dry, wet: true });
@@ -316,8 +309,8 @@ test("asking for a place never moves the walk to sunset, or outdoors in the rain
 });
 
 test("the reason stays true when a walk goes to Holyrood Park or starts there", () => {
-  const options = { theme: "old-and-new-town", date: "2027-01-20", startTime: "10:00", durationHours: 2, pace: "brisk" } as const;
-  const asked = buildTour({ ...options, mustInclude: "arthurs-seat" }, { available: false, summary: "" });
+  const options = { theme: "old-and-new-town", date: "2027-01-20", startTime: "10:00", durationHours: 2 } as const;
+  const asked = buildTour({ ...options, durationHours: 3, mustInclude: "arthurs-seat" }, { available: false, summary: "" });
   expect(asked.leftOut).toBeUndefined();
   expect(explainPick(asked)).toContain("check the weather");
   expect(explainPick(buildTour({ ...options, startPoint: "arthurs-seat" }, dry))).not.toContain("stays out");
@@ -325,14 +318,14 @@ test("the reason stays true when a walk goes to Holyrood Park or starts there", 
 });
 
 test("a shared walk with a long wait is replanned", () => {
-  const walk = { theme: "old-and-new-town", date: "2027-07-10", startTime: "08:00", durationHours: 4, pace: "moderate", stops: ["edinburgh-castle"] } as const;
+  const walk = { theme: "old-and-new-town", date: "2027-07-10", startTime: "08:00", durationHours: 4, stops: ["edinburgh-castle"] } as const;
   const tour = buildTour({ ...walk, stops: [...walk.stops] }, dry); // opens at 09:30
   expect(tour.replanned).toBe(true);
   expect(Math.max(...tour.itinerary.map((i) => i.waitMin))).toBeLessThanOrEqual(20);
 });
 
 test("a changed walk is shared as shown, but its own address remembers the change", () => {
-  const walk: TourPreferences = { theme: "old-and-new-town", date: "2027-01-01", startTime: "10:00", durationHours: 3, pace: "moderate", stops: ["edinburgh-castle", "victoria-street"] };
+  const walk: TourPreferences = { theme: "old-and-new-town", date: "2027-01-01", startTime: "10:00", durationHours: 3, stops: ["edinburgh-castle", "victoria-street"] };
   const now = new Date("2026-12-29T09:00:00Z");
   const tour = buildTour(walk, dry);
   expect(tour.replanned).toBe(true);

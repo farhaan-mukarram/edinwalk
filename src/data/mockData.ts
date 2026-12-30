@@ -179,7 +179,6 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     description: 'A street partly demolished and buried in 1753 to build the Royal Exchange.',
     themes: ['dark-history'],
     visitMin: 60,
-    guided: true,
     views: 57660,
     // Hours change monthly: these are the shortest published, first tour to the end of the last
     hours: [{ open: '10:00', close: '18:00' }],

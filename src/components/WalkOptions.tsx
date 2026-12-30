@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Theme, TourPreferences } from '../types';
-import { EDINBURGH_LOCATIONS, THEMES } from '../data/mockData';
+import { THEMES } from '../data/mockData';
 import { notPast, today } from '../utils/pickTheme';
 import { Label } from '@/components/ui/label';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -41,44 +41,36 @@ const DateField: React.FC<{ value: string; onChange: (date: string) => void }> =
 };
 
 export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, theme, onThemeChange }) => (
-  <section aria-labelledby="options" className="space-y-5 border-t border-input pt-6">
-    <h2 id="options" className="text-xl font-bold">Make it yours</h2>
-    <div className="grid gap-5 sm:grid-cols-2">
-      <div className="space-y-2 sm:col-span-2">
-        <span id="theme-label" className="block leading-none font-medium">Theme</span>
-        <ToggleGroup
-          aria-labelledby="theme-label"
-          variant="outline"
-          className="flex-wrap"
-          value={theme ? [theme] : []}
-          onValueChange={([next]) => {
-            if (next) onThemeChange(next as Theme);
-          }}
-        >
-          {THEMES.map(({ id, label }) => (
-            <ToggleGroupItem key={id} value={id}>{label}</ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+  <section
+    aria-labelledby="options"
+    className="flex flex-col gap-4 rounded-2xl border p-4 sm:p-6 lg:flex-row lg:flex-wrap lg:gap-x-7 lg:px-6 lg:py-5"
+  >
+    <h2 id="options" className="text-2xl font-extrabold lg:sr-only">Make it yours</h2>
+    <div className="flex flex-col gap-2">
+      <span id="theme-label" className="leading-none font-medium">Theme</span>
+      <ToggleGroup
+        aria-labelledby="theme-label"
+        variant="outline"
+        className="flex-wrap"
+        value={theme ? [theme] : []}
+        onValueChange={([next]) => {
+          if (next) onThemeChange(next as Theme);
+        }}
+      >
+        {THEMES.map(({ id, label }) => (
+          <ToggleGroupItem key={id} value={id}>{label}</ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+
+    <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-3 gap-y-4 sm:grid-cols-3 lg:min-w-md">
+      <div className="flex min-w-0 flex-col gap-2">
+        <Label htmlFor="date" className="text-base leading-none">Date</Label>
+        <DateField value={options.date} onChange={(date) => onChange({ ...options, date, startTime: notPast(date, options.startTime) })} />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="duration" className="text-base">Time you have</Label>
-        <NativeSelect
-          id="duration"
-          className="w-full"
-          value={options.durationHours}
-          onChange={(e) => onChange({ ...options, durationHours: Number(e.target.value) })}
-        >
-          {[1, 2, 3, 4, 6].map((h) => (
-            <NativeSelectOption key={h} value={h}>
-              {h} {h === 1 ? 'hour' : 'hours'}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="time" className="text-base">{theme === 'sunset' ? 'Earliest start' : 'Start time'}</Label>
+      <div className="flex min-w-0 flex-col gap-2">
+        <Label htmlFor="time" className="text-base leading-none">{theme === 'sunset' ? 'Earliest start' : 'Start time'}</Label>
         <input
           id="time"
           type="time"
@@ -92,59 +84,20 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, the
         />
       </div>
 
-      <div className="space-y-2 sm:col-span-2">
-        <Label htmlFor="date" className="text-base">Date</Label>
-        <DateField value={options.date} onChange={(date) => onChange({ ...options, date, startTime: notPast(date, options.startTime) })} />
-      </div>
-
-      <div className="space-y-2 sm:col-span-2">
-        <Label htmlFor="start" className="text-base">Start from</Label>
+      <div className="flex min-w-0 flex-col gap-2 max-sm:col-span-full">
+        <Label htmlFor="duration" className="text-base leading-none">Time you have</Label>
         <NativeSelect
-          id="start"
+          id="duration"
           className="w-full"
-          value={options.startPoint ?? ''}
-          onChange={(e) => onChange({ ...options, startPoint: e.target.value || undefined })}
+          value={options.durationHours}
+          onChange={(e) => onChange({ ...options, durationHours: Number(e.target.value) })}
         >
-          <NativeSelectOption value="">Best place for this walk</NativeSelectOption>
-          {EDINBURGH_LOCATIONS.map((location) => (
-            <NativeSelectOption key={location.id} value={location.id}>
-              {location.name}
+          {[1, 2, 3, 4, 6].map((h) => (
+            <NativeSelectOption key={h} value={h}>
+              {h} {h === 1 ? 'hour' : 'hours'}
             </NativeSelectOption>
           ))}
         </NativeSelect>
-      </div>
-
-      <div className="space-y-2 sm:col-span-2">
-        <Label htmlFor="include" className="text-base">Must include</Label>
-        <NativeSelect
-          id="include"
-          className="w-full"
-          value={options.mustInclude ?? ''}
-          onChange={(e) => onChange({ ...options, mustInclude: e.target.value || undefined })}
-        >
-          <NativeSelectOption value="">No particular place</NativeSelectOption>
-          {EDINBURGH_LOCATIONS.map((location) => (
-            <NativeSelectOption key={location.id} value={location.id}>
-              {location.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-
-      <div className="space-y-2 sm:col-span-2">
-        <span id="pace-label" className="block leading-none font-medium">Pace</span>
-        <ToggleGroup
-          aria-labelledby="pace-label"
-          variant="outline"
-          value={[options.pace]}
-          onValueChange={([pace]) => {
-            if (pace) onChange({ ...options, pace: pace as Options['pace'] });
-          }}
-        >
-          <ToggleGroupItem value="relaxed">Relaxed</ToggleGroupItem>
-          <ToggleGroupItem value="moderate">Moderate</ToggleGroupItem>
-          <ToggleGroupItem value="brisk">Brisk</ToggleGroupItem>
-        </ToggleGroup>
       </div>
     </div>
   </section>

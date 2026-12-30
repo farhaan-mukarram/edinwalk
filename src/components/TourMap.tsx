@@ -1,20 +1,25 @@
 import React from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
 import type { Selection, Tour } from '../types';
+import { spread, type Point } from '../utils/spread';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-const createPin = (number: number, selected: boolean) =>
+// Screen readers read a pin's contents, not its title
+const hidden = (name: string) => `<span class="sr-only">, ${name}</span>`;
+
+const createPin = (number: number, name: string, selected: boolean, [right, down]: Point) =>
   new L.DivIcon({
-    html: String(number),
+    html: number + hidden(name),
     className: selected ? 'map-pin map-pin-selected' : 'map-pin',
     iconSize: [34, 34],
-    popupAnchor: [0, -14],
+    iconAnchor: [17 - right, 17 - down],
+    popupAnchor: [right, down - 14],
   });
 
-const createStartPin = (alsoAStop: boolean) =>
+const createStartPin = (name: string, alsoAStop: boolean) =>
   new L.DivIcon({
-    html: 'Start',
+    html: `Start${hidden(name)}`,
     className: 'map-pin map-pin-start',
     iconSize: [58, 28],
     // Sits above the numbered pin if the walk comes back here later
@@ -35,11 +40,10 @@ const onKeyPress = (e: L.LeafletKeyboardEvent, choose?: () => void) => {
 // Room for the pin below its popup, so the map never moves to show a name without its place
 const POPUP_ROOM: Point = [20, 60];
 
-type Point = [number, number];
-
 // Keeps every stop in view
-const MapBounds: React.FC<{ points: Point[] }> = ({ points }) => {
+const MapBounds: React.FC<{ points: Point[]; onZoom: (zoom: number) => void }> = ({ points, onZoom }) => {
   const map = useMap();
+  useMapEvents({ zoomend: () => onZoom(map.getZoom()) });
   React.useEffect(() => {
     if (points.length > 0) {
       map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 16, animate: false });
@@ -61,6 +65,7 @@ interface TourMapProps {
 export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSelect }) => {
   const markers = React.useRef<Record<string, L.Marker | null>>({});
   const [paths, setPaths] = React.useState<Paths | null>(null);
+  const [zoom, setZoom] = React.useState(14);
   const [pathsFailed, setPathsFailed] = React.useState(false);
   React.useEffect(() => {
     import('../data/paths.json').then(
@@ -87,19 +92,28 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSel
     [routeKey],
   );
 
+  // Pins for neighbouring stops would cover each other's numbers
+  const nudges = spread(
+    stops.map(({ location }): Point => {
+      const { x, y } = L.CRS.EPSG3857.latLngToPoint(L.latLng(location.lat, location.lng), zoom);
+      return [x, y];
+    }),
+    28,
+  );
+
   const line = places.slice(1).flatMap((place, i) => {
     const from = places[i].id;
     return paths?.[`${from}|${place.id}`] ?? paths?.[`${place.id}|${from}`]?.slice().reverse() ?? [];
   });
 
   return (
-    <MapContainer center={[55.9486, -3.1999]} zoom={14} scrollWheelZoom={false}>
+    <MapContainer center={[55.9486, -3.1999]} zoom={zoom} scrollWheelZoom={false}>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       {pathsFailed && (
-        <p role="status" className="absolute top-3 right-3 left-14 z-1000 rounded-md bg-card px-3 py-2 text-sm">
+        <p role="status" className="absolute top-3 right-3 left-18 z-1000 rounded-md bg-card px-3 py-2 text-sm">
           Couldn't load the route line. Refresh to try again.
         </p>
       )}
@@ -113,9 +127,9 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSel
       )}
       {origin && (
         <Marker
-          key={origin.id} // Leaflet only sets the title when it makes the marker
+          key={`start-${origin.id}`} // Leaflet only sets the title when it makes the marker
           position={[origin.lat, origin.lng]}
-          icon={createStartPin(stops.some((stop) => stop.location.id === origin.id))}
+          icon={createStartPin(origin.name, stops.some((stop) => stop.location.id === origin.id))}
           eventHandlers={{ keypress: onKeyPress }}
           title={`Start: ${origin.name}`}
         >
@@ -131,7 +145,7 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSel
           ref={(marker) => {
             markers.current[location.id] = marker;
           }}
-          icon={createPin(index + 1, location.id === selected?.id)}
+          icon={createPin(index + 1, location.name, location.id === selected?.id, nudges[index])}
           zIndexOffset={location.id === selected?.id ? 1000 : 0}
           eventHandlers={{
             click: () => onSelect?.(location.id),
@@ -146,7 +160,7 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSel
           </Popup>
         </Marker>
       ))}
-      <MapBounds points={points} />
+      <MapBounds points={points} onZoom={setZoom} />
     </MapContainer>
   );
 };

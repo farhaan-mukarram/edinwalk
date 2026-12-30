@@ -31,7 +31,6 @@ export const getTips = async (
 
 Theme: ${preferences.theme}
 Date: ${preferences.date}
-Pace: ${preferences.pace}
 Weather forecast: ${weather.available ? weather.summary : "not available"}
 Crowd estimate, based on season and weekday only: ${crowds}
 

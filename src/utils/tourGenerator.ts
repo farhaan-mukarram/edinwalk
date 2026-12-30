@@ -9,11 +9,8 @@ import { explainPick, pickTheme } from "./pickTheme";
 import { planRoute, timeRoute, type RouteInput, type Visit } from "./planRoute";
 import { toMinutes, toTime } from "./time";
 
-const PACE = {
-  relaxed: { visit: 1.3, kmh: 3 },
-  moderate: { visit: 1, kmh: 4.5 },
-  brisk: { visit: 0.7, kmh: 6 },
-};
+/** An easy walking speed, so nobody has to rush. Shown to visitors. */
+export const WALKING_KMH = 4;
 
 const metresBetween = (a: string, b: string) => {
   const walks: Record<string, number> = metres;
@@ -92,10 +89,9 @@ const planToSunset = (input: RouteInput, shared?: string[]) => {
 
 export const buildTour = (preferences: TourPreferences, weather: Weather): Tour => {
   const { theme, date, startPoint, mustInclude } = preferences;
-  const pace = PACE[preferences.pace];
   const { start: earliest, end: latest } = walkWindow(preferences);
   const walkMin = (a: string, b: string) =>
-    Math.ceil(effort(a, b) / ((pace.kmh * 1000) / 60));
+    Math.ceil(effort(a, b) / ((WALKING_KMH * 1000) / 60));
   const walkBackMin = (l: Location) => (l.holyroodPark ? walkMin(l.id, wayBack(l).id) : 0);
   const input: RouteInput = {
     start: earliest,
@@ -112,12 +108,11 @@ export const buildTour = (preferences: TourPreferences, weather: Weather): Tour 
           value: 2 * COMPULSORY,
           open: { from: latest - BEFORE_SUNSET - AFTER_SUNSET, to: latest },
         };
-      const visitMin = l.guided ? l.visitMin : Math.round((l.visitMin * pace.visit) / 5) * 5;
       return {
         id: l.id,
-        visitMin,
+        visitMin: l.visitMin,
         value: l.id === mustInclude ? COMPULSORY : interest(l) * (weather.wet && l.indoor ? 4 : 1),
-        open: openOn(l, date, walkBackMin(l), visitMin),
+        open: openOn(l, date, walkBackMin(l), l.visitMin),
         cantBeFirst: l.holyroodPark,
         walkBackMin: walkBackMin(l),
       };

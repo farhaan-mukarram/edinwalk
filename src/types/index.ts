@@ -25,7 +25,7 @@ export interface Location {
   description: string;
   themes: Theme[];
   indoor?: boolean;
-  /** Typical visit at a moderate pace: our estimate */
+  /** Typical visit: our estimate */
   visitMin: number;
   /** English Wikipedia page views, December 2025 to November 2026 */
   views: number;
@@ -39,8 +39,6 @@ export interface Location {
   holyroodPark?: boolean;
   /** Not a sensible stop after dark, even if it stays open */
   daylightOnly?: boolean;
-  /** A tour of fixed length, whatever the visitor's pace */
-  guided?: boolean;
   /** Looks west over the city, and is safe to leave at dusk */
   sunsetView?: boolean;
   website?: string;
@@ -50,7 +48,6 @@ export interface TourPreferences {
   startPoint?: string;
   theme: Theme;
   durationHours: number;
-  pace: 'relaxed' | 'moderate' | 'brisk';
   date: string;
   /** Edinburgh local time, HH:MM. A sunset walk may start later than this. */
   startTime: string;

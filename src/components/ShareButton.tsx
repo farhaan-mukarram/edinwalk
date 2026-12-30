@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 
-export const ShareButton: React.FC<{ title: string; query: string }> = ({ title, query }) => {
+export const ShareButton: React.FC<{ title: string; query: string; children: React.ReactNode }> = ({ title, query, children }) => {
   const [message, setMessage] = React.useState('');
   const [copyFailed, setCopyFailed] = React.useState(false);
   const url = new URL(query, window.location.href).href;
@@ -27,8 +27,9 @@ export const ShareButton: React.FC<{ title: string; query: string }> = ({ title,
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Button size="lg" onClick={share}>Share this walk</Button>
+      {children}
       <p role="status">{message}</p>
       {/* The address bar can hold different stops, if the shared ones no longer fit */}
       {copyFailed && (

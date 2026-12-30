@@ -5,7 +5,7 @@ import { buildTour } from "./tourGenerator";
 
 const plan = (o: object) =>
   buildTour(
-    { theme: "nature", date: "2027-06-21", startTime: "10:00", durationHours: 6, pace: "moderate", ...o },
+    { theme: "nature", date: "2027-06-21", startTime: "10:00", durationHours: 6, ...o },
     { available: false, summary: "" },
   );
 

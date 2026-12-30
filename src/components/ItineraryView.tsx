@@ -1,8 +1,10 @@
 import React from 'react';
 import type { Selection, Tour } from '../types';
-import { formatDuration } from '../utils/format';
+import { formatDuration, formatGettingThere } from '../utils/format';
 import { cn } from '@/lib/utils';
 import { Photo, PhotoCredit } from './Photo';
+
+const LINK = 'min-h-11 py-2.5 underline underline-offset-4'; // tall enough to tap
 
 interface ItineraryViewProps {
   tour: Tour;
@@ -52,14 +54,15 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading,
               >
                 {location.name}
               </h3>
-              <p className="text-muted-foreground">
-                {walkMin > 0 && `${formatDuration(walkMin)} walk, then `}
-                {waitMin > 0 && `${formatDuration(waitMin)} wait, then `}
-                {walkMin > 0 && !waitMin && 'arrive '}
-                {arrival} for about{' '}
-                {formatDuration(visitMin)}
+              <p>
+                <strong className="text-lg">{arrival}</strong>, stay about {formatDuration(visitMin)}
                 {location.indoor && ', indoors'}
               </p>
+              {(walkMin > 0 || waitMin > 0) && (
+                <p className="text-muted-foreground">
+                  {formatGettingThere({ walkMin, waitMin })} before this stop
+                </p>
+              )}
               <figure className="py-2">
                 <Photo id={location.id} />
                 <figcaption className="mt-1 text-sm text-muted-foreground">
@@ -67,18 +70,25 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading,
                 </figcaption>
               </figure>
               <p>{location.description}</p>
-              <p>
-                <button type="button" onClick={() => onSelect(location.id)} className="py-1 underline underline-offset-4">
+              <div className="flex flex-wrap gap-x-5">
+                <button type="button" onClick={() => onSelect(location.id)} className={LINK}>
                   Show<span className="sr-only"> {location.name}</span> on map
                 </button>
-              </p>
-              {location.website && (
-                <p>
-                  <a href={location.website} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                {/* With no starting point given, it sets off from wherever the visitor is */}
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${location.lat},${location.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={LINK}
+                >
+                  Directions<span className="sr-only"> to {location.name} (opens in a new tab)</span>
+                </a>
+                {location.website && (
+                  <a href={location.website} target="_blank" rel="noreferrer" className={LINK}>
                     Check opening times<span className="sr-only"> for {location.name} (opens in a new tab)</span>
                   </a>
-                </p>
-              )}
+                )}
+              </div>
               {(weatherAdvice || crowdAdvice) && (
                 <ul className="mt-3 space-y-1 border-l-4 border-secondary pl-3">
                   {weatherAdvice && <li>{weatherAdvice}</li>}

@@ -61,12 +61,11 @@ test("never runs over time, visits a closed place, starts in Holyrood Park or is
     for (const date of ["2026-12-25", "2026-12-29", "2027-01-05", "2027-02-02", "2027-07-04"])
       for (const startTime of ["04:00", "08:00", "10:00", "14:30", "19:00"])
         for (const durationHours of [1, 2, 4, 6])
-          for (const pace of ["relaxed", "brisk"] as const)
             for (const [startPoint, mustInclude] of [[], ["dean-village"], [undefined, "arthurs-seat"]]) {
               // No forecast: safety in the park must not depend on one
               const weather = { available: false, summary: "" };
               const { sunrise, sunset } = daylight(date);
-              const tour = buildTour({ theme, date, startTime, durationHours, pace, startPoint, mustInclude }, weather);
+              const tour = buildTour({ theme, date, startTime, durationHours, startPoint, mustInclude }, weather);
               expect(toMinutes(tour.end) - toMinutes(tour.start)).toBeLessThanOrEqual(durationHours * 60);
               expect(toMinutes(tour.start)).toBeGreaterThanOrEqual(toMinutes(startTime));
               expect(Boolean(tour.walkBack)).toBe(Boolean(tour.itinerary.at(-1)?.location.holyroodPark));
@@ -85,7 +84,7 @@ test("never runs over time, visits a closed place, starts in Holyrood Park or is
                 expect(toMinutes(arrival) + visitMin).toBeLessThanOrEqual(open!.to);
               }
             }
-}, 30_000); // plans about 2,400 walks, which is slow on a busy computer
+}, 30_000); // plans about 1,200 walks, which is slow on a busy computer
 
 const place = (id: string) => EDINBURGH_LOCATIONS.find((l) => l.id === id)!;
 test.each([
@@ -126,7 +125,7 @@ test("every pair of places has a walking distance, path and climb", () => {
 test("a sunset walk arrives 20 minutes before sunset without a long wait", () => {
   for (const date of ["2026-12-29", "2027-03-28", "2027-06-21"])
     for (const durationHours of [1, 2, 4, 6]) {
-      const walk = { theme: "sunset", date, startTime: "10:00", durationHours, pace: "moderate" } as const;
+      const walk = { theme: "sunset", date, startTime: "10:00", durationHours } as const;
       const tour = buildTour(walk, { available: false, summary: "" });
       const last = tour.itinerary.at(-1)!;
       expect(last.location.sunsetView).toBe(true);
@@ -138,7 +137,7 @@ test("a sunset walk arrives 20 minutes before sunset without a long wait", () =>
 });
 
 test("a sunset walk is empty once it's too late to get there", () => {
-  const walk = { theme: "sunset", date: "2026-12-29", durationHours: 2, pace: "moderate" } as const;
+  const walk = { theme: "sunset", date: "2026-12-29", durationHours: 2 } as const;
   const plan = (startTime: string) => buildTour({ ...walk, startTime }, { available: false, summary: "" });
   expect(plan("15:20").itinerary.length).toBe(1);
   expect(plan("15:40").itinerary).toEqual([]);
@@ -146,16 +145,15 @@ test("a sunset walk is empty once it's too late to get there", () => {
 
 test("climbing takes longer than coming down", () => {
   const tour = buildTour(
-    { theme: "nature", date: "2027-06-21", startTime: "10:00", durationHours: 6, pace: "moderate", startPoint: "holyroodhouse", stops: ["arthurs-seat"] },
+    { theme: "nature", date: "2027-06-21", startTime: "10:00", durationHours: 6, startPoint: "holyroodhouse", stops: ["arthurs-seat"] },
     { available: false, summary: "" },
   );
   expect(tour.itinerary[0].walkMin).toBeGreaterThan(tour.walkBack!.min + 10);
 });
 
 test("nobody arrives at the palace after its last entry", () => {
-  for (const startTime of ["15:00", "16:00", "16:20", "16:40"])
-    for (const pace of ["relaxed", "moderate", "brisk"] as const) {
-      const walk = { theme: "old-and-new-town", date: "2027-07-06", startTime, durationHours: 4, pace, startPoint: "holyroodhouse", stops: ["holyroodhouse"] } as const;
+  for (const startTime of ["15:00", "16:00", "16:20", "16:40"]) {
+      const walk = { theme: "old-and-new-town", date: "2027-07-06", startTime, durationHours: 4, startPoint: "holyroodhouse", stops: ["holyroodhouse"] } as const;
       const tour = buildTour({ ...walk, stops: [...walk.stops] }, { available: false, summary: "" });
       expect(tour.replanned).toBe(startTime === "16:40"); // last entry is 16:30
       if (tour.replanned) expect(tour.itinerary.map((i) => i.location.id)).not.toContain("holyroodhouse");
@@ -182,7 +180,7 @@ test("when a last stop has to wait, it still takes the shorter way there", () =>
 test("a shared sunset walk is replanned if a new date leaves a long wait", () => {
   const stops = ["edinburgh-castle", "old-calton-burial-ground", "calton-hill"];
   const tour = buildTour(
-    { theme: "sunset", date: "2027-04-10", startTime: "10:00", durationHours: 6, pace: "moderate", stops },
+    { theme: "sunset", date: "2027-04-10", startTime: "10:00", durationHours: 6, stops },
     { available: false, summary: "" },
   );
   expect(tour.replanned).toBe(true);
@@ -204,9 +202,9 @@ test("everywhere in Holyrood Park is marked as such", () => {
 });
 
 test("a walk never sets off from Holyrood Park in the dark", () => {
-  const from = (startPoint: string, startTime: string, pace: "relaxed" | "moderate" = "moderate") =>
+  const from = (startPoint: string, startTime: string) =>
     buildTour(
-      { theme: "old-and-new-town", date: "2027-02-03", startTime, durationHours: 3, pace, startPoint },
+      { theme: "old-and-new-town", date: "2027-02-03", startTime, durationHours: 3, startPoint },
       { available: false, summary: "" },
     ).itinerary.length;
   expect(from("arthurs-seat", "21:00")).toBe(0);
@@ -220,10 +218,9 @@ test("a walk never sets off from Holyrood Park in the dark", () => {
 
 test("a sunset walk leaves Holyrood Park at least 45 minutes before sunset", () => {
   for (const startPoint of ["arthurs-seat", "salisbury-crags", "st-anthonys-chapel", "duddingston-loch"])
-    for (const date of ["2027-02-03", "2027-06-21"])
-      for (const pace of ["relaxed", "moderate", "brisk"] as const) {
+    for (const date of ["2027-02-03", "2027-06-21"]) {
         const tour = buildTour(
-          { theme: "sunset", date, startTime: "12:00", durationHours: 3, pace, startPoint },
+          { theme: "sunset", date, startTime: "12:00", durationHours: 3, startPoint },
           { available: false, summary: "" },
         );
         if (tour.itinerary.length) expect(toMinutes(tour.start)).toBeLessThanOrEqual(daylight(date).sunset - 45);
