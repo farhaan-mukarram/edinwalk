@@ -13,6 +13,7 @@ import { hoursUnknown, openOn, type OpeningTimes } from "./openingHours";
 import { explainPick, pickTheme } from "./pickTheme";
 import { planRoute, timeRoute, type RouteInput } from "./planRoute";
 import { toMinutes, toTime } from "./time";
+import { getTips } from "./tips";
 import { metresBetween, walkMin } from "./walking";
 
 // A sunset walk arrives this long before the sun sets, and leaves this long after
@@ -236,35 +237,25 @@ export const planWalk = async (
 };
 
 /** Returns the tour with AI tips, or unchanged if they aren't available. */
-export const addTips = async (
-  tour: Tour,
-  preferences: TourPreferences,
-): Promise<Tour> => {
-  // Development only: a production build drops this branch, so the API key never ships.
-  if (import.meta.env.DEV) {
-    try {
-      const { getTips } = await import("./tips");
-      const stops = tour.itinerary.map((item) => item.location);
-      const tips = await getTips(preferences, stops, tour.weather, tour.crowds);
-      if (!stops.some((stop) => tips.has(stop.id)))
-        throw new Error("No tips for these stops");
-      return {
-        ...tour,
-        tipsAvailable: true,
-        itinerary: tour.itinerary.map((item) => {
-          const tip = tips.get(item.location.id);
-          return {
-            ...item,
-            weatherAdvice: tour.weather.available
-              ? (tip?.weatherAdvice ?? undefined)
-              : undefined,
-            crowdAdvice: tip?.crowdAdvice,
-          };
-        }),
-      };
-    } catch (error) {
-      console.error("AI tips failed, returning the route without them:", error);
-    }
+export const addTips = async (tour: Tour): Promise<Tour> => {
+  try {
+    const tips = await getTips(tour);
+    return {
+      ...tour,
+      tipsAvailable: true,
+      itinerary: tour.itinerary.map((item) => {
+        const tip = tips.get(item.location.id);
+        return {
+          ...item,
+          weatherAdvice: tour.weather.available
+            ? (tip?.weatherAdvice ?? undefined)
+            : undefined,
+          crowdAdvice: tip?.crowdAdvice,
+        };
+      }),
+    };
+  } catch (error) {
+    console.error("AI tips failed, returning the route without them:", error);
+    return tour;
   }
-  return tour;
 };

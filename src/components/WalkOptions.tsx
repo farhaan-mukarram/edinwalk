@@ -1,7 +1,7 @@
 import React from "react";
 import type { Options, Theme } from "../types";
 import { THEMES } from "../data/mockData";
-import { notPast, today } from "../utils/time";
+import { nextYear, notPast, today } from "../utils/time";
 import { Label } from "@/components/ui/label";
 import {
   NativeSelect,
@@ -16,9 +16,6 @@ interface WalkOptionsProps {
   theme?: Theme;
   onThemeChange: (theme: Theme) => void;
 }
-
-const nextYear = () =>
-  today().replace(/^\d+/, (year) => String(Number(year) + 1));
 
 const DateField: React.FC<{
   value: string;

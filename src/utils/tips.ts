@@ -1,9 +1,7 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { generateText, Output } from "ai";
 import { z } from "zod";
-import type { Location, TourPreferences, Weather } from "../types";
+import type { Tour } from "../types";
 
-const tipsSchema = z.object({
+export const tipsSchema = z.object({
   stops: z.array(
     z.object({
       id: z.string(),
@@ -13,34 +11,18 @@ const tipsSchema = z.object({
   ),
 });
 
-export const getTips = async (
-  preferences: TourPreferences,
-  stops: Location[],
-  weather: Weather,
-  crowds: string,
-) => {
-  const openai = createOpenAI({ apiKey: import.meta.env.VITE_OPENAI_API_KEY });
-  const { output } = await generateText({
-    model: openai("gpt-6-luna"),
-    output: Output.object({ schema: tipsSchema }),
-    providerOptions: { openai: { reasoningEffort: "low" } },
-    maxOutputTokens: 4000,
-    maxRetries: 1,
-    abortSignal: AbortSignal.timeout(20_000),
-    prompt: `Write short, practical tips for each stop on an Edinburgh walking tour. The route is already fixed.
-
-Theme: ${preferences.theme}
-Date: ${preferences.date}
-Weather forecast: ${weather.available ? weather.summary : "not available"}
-Crowd estimate, based on season and weekday only: ${crowds}
-
-Stops:
-${stops.map((s) => `- ${s.id}: ${s.name}. ${s.description}`).join("\n")}
-
-Return one entry per stop, using its exact id.
-- weatherAdvice: how to handle the forecast at this stop, 12 words at most. Use null if the forecast is not available.
-- crowdAdvice: how to handle the expected crowds at this stop, 12 words at most.
-Do not state opening hours, prices or events, because you have no data on them.`,
+/** Asks our own server, server/api/tips.get.ts, which holds the OpenAI key. */
+export const getTips = async ({ theme, date, weather, itinerary }: Tour) => {
+  const params = new URLSearchParams({
+    theme,
+    date,
+    stops: itinerary.map((i) => i.location.id).join(","),
+    ...(weather.available && { weather: weather.summary }),
   });
-  return new Map(output.stops.map((tip) => [tip.id, tip]));
+  const res = await fetch(`/api/tips?${params}`, {
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!res.ok) throw new Error(`Tips returned ${res.status}`);
+  const { stops } = tipsSchema.parse(await res.json());
+  return new Map(stops.map((tip) => [tip.id, tip]));
 };

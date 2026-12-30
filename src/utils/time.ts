@@ -12,6 +12,10 @@ export const edinburghClock = (time: Date) => inEdinburgh(time).slice(11, 16);
 
 export const today = (now = new Date()) => inEdinburgh(now).slice(0, 10);
 
+/** The last date anyone can plan for */
+export const nextYear = () =>
+  today().replace(/^\d+/, (year) => String(Number(year) + 1));
+
 const nextHalfHour = (now: Date) =>
   toTime(
     Math.min(23.5 * 60, Math.ceil(toMinutes(edinburghClock(now)) / 30) * 30),

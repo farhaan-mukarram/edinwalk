@@ -21,10 +21,11 @@ jobs:
       - name: Type-check and build
         run: npm run build
         env:
-          VITE_OPENAI_API_KEY: dummy-key-for-leak-check
-      - name: Check the build has no OpenAI key or AI code
+          OPENAI_API_KEY: dummy-key-for-leak-check
+      - name: Check the pages have no OpenAI key or AI code
         run: |
-          if grep -rlE "dummy-key-for-leak-check|api\.openai\.com" dist; then
+          test -f .output/public/index.html
+          if grep -rlE "dummy-key-for-leak-check|api\.openai\.com" .output/public; then
             echo "::error::These built files contain the OpenAI key or AI code"
             exit 1
           fi

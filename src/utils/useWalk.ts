@@ -107,7 +107,7 @@ export const useWalk = (
     )
       return;
     tipsRequested.current = plan.tour;
-    addTips(plan.tour, plan.preferences).then((result) => {
+    addTips(plan.tour).then((result) => {
       if (tipsRequested.current === plan.tour)
         setTips({ for: plan.tour, result });
     });

@@ -92,7 +92,7 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({
         facts={[
           [
             "Rules, not AI",
-            "Fixed rules choose the walk, its stops and their order. AI only writes short tips, and only when the app runs on a developer's computer.",
+            "Fixed rules choose the walk, its stops and their order. AI only writes the short tips on the full walk.",
           ],
           [
             "Open when you get there",

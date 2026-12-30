@@ -13,49 +13,22 @@ const choose = async (menu: Locator, value: string) => {
   await menu.selectOption(value);
 };
 
-/** Answers for OpenAI with one tip per stop, or an error. Returns the calls made. */
+/** Answers for our server with one tip per stop, or an error. Returns the calls made. */
 const mockTips = async (page: Page, status = 200) => {
   const calls: string[] = [];
-  await page.route("https://api.openai.com/**", (route) => {
-    const body = route.request().postData() ?? "";
-    calls.push(body);
-    if (status !== 200)
-      return route.fulfill({
-        status,
-        headers: cors,
-        json: { error: { message: "Mocked failure" } },
-      });
-    // The prompt lists each stop as "- id: name"
-    const stops = [...body.matchAll(/\\n- ([a-z0-9-]+): /g)].map(([, id]) => ({
+  await page.route("**/api/tips?*", (route) => {
+    const ids = new URL(route.request().url()).searchParams
+      .get("stops")!
+      .split(",");
+    calls.push(route.request().url());
+    const stops = ids.map((id) => ({
       id,
       weatherAdvice: `Weather tip for ${id}`,
       crowdAdvice: `Crowd tip for ${id}`,
     }));
     return route.fulfill({
-      headers: cors,
-      json: {
-        id: "resp_1",
-        object: "response",
-        created_at: 1,
-        status: "completed",
-        model: "mock",
-        output: [
-          {
-            type: "message",
-            id: "msg_1",
-            role: "assistant",
-            status: "completed",
-            content: [
-              {
-                type: "output_text",
-                text: JSON.stringify({ stops }),
-                annotations: [],
-              },
-            ],
-          },
-        ],
-        usage: { input_tokens: 1, output_tokens: 1 },
-      },
+      status,
+      json: status === 200 ? { stops } : { error: "Mocked failure" },
     });
   });
   return calls;
@@ -65,7 +38,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime("2027-01-13T10:00:00Z"); // a Wednesday
   // Nothing may reach a real service. Later routes win, so tests can answer for one.
   await page.route(
-    (url) => url.hostname !== "localhost",
+    (url) => url.hostname !== "localhost" || url.pathname === "/api/tips",
     (route) => route.abort(),
   );
   await page.route("https://overpass-api.de/**", (route) =>
@@ -225,8 +198,18 @@ test("opens on a finished walk, and asks for AI tips only once it's opened", asy
   expect(calls).toHaveLength(1);
 });
 
+test("the real tips address answers, and refuses a request without a walk", async ({
+  request,
+}) => {
+  const res = await request.get("/api/tips"); // refused before it could reach OpenAI
+  expect(res.status()).toBe(400);
+  expect(await res.json()).toEqual({
+    error: "Not a walk we can write tips for",
+  });
+});
+
 test("keeps the walk when the AI fails", async ({ page }) => {
-  await mockTips(page, 401);
+  await mockTips(page, 502);
   await page.goto(SUMMER);
   await expect(
     page.getByText("AI tips aren't available for this walk."),

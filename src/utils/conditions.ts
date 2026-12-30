@@ -3,19 +3,24 @@ import type { Weather } from "../types";
 
 const NO_FORECAST = "No forecast yet";
 
-// WMO weather codes: https://open-meteo.com/en/docs
-const describeCode = (code: number) => {
-  if (code <= 1) return "Mostly clear";
-  if (code === 2) return "Partly cloudy";
-  if (code === 3) return "Overcast";
-  if (code <= 48) return "Fog";
-  if (code <= 57) return "Drizzle";
-  if (code <= 67) return "Rain";
-  if (code <= 77) return "Snow";
-  if (code <= 82) return "Rain showers";
-  if (code <= 86) return "Snow showers";
-  return "Thunderstorms";
-};
+// WMO weather codes, up to each number: https://open-meteo.com/en/docs
+const SKIES: [upTo: number, label: string][] = [
+  [1, "Mostly clear"],
+  [2, "Partly cloudy"],
+  [3, "Overcast"],
+  [48, "Fog"],
+  [57, "Drizzle"],
+  [67, "Rain"],
+  [77, "Snow"],
+  [82, "Rain showers"],
+  [86, "Snow showers"],
+  [Infinity, "Thunderstorms"],
+];
+
+/** Every summary weatherDuring() can write, so the server can refuse anything else. Change them together. */
+export const FORECAST_SUMMARY = new RegExp(
+  `^(${SKIES.map(([, label]) => label).join("|")}), (-?\\d{1,2} to )?-?\\d{1,2}°C(, \\d{1,3}% chance of rain or snow)?$`,
+);
 
 const values = z.array(z.number().nullable());
 const forecastSchema = z.object({
@@ -84,7 +89,7 @@ export const weatherDuring = (
     : "";
   return {
     available: true,
-    summary: `${describeCode(code)}, ${min === max ? "" : `${min} to `}${max}°C${chance}`,
+    summary: `${SKIES.find(([upTo]) => code <= upTo)![1]}, ${min === max ? "" : `${min} to `}${max}°C${chance}`,
     // Without a chance to go by, 51 and up is drizzle, rain, snow or storms
     wet: chances.length ? Math.max(...chances) >= 50 : code >= 51,
   };

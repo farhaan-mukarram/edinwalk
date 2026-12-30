@@ -29,16 +29,13 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
 
   return (
     <div>
-      {/* The live site never has tips, so saying they're missing would look like a fault */}
-      {import.meta.env.DEV && (
-        <p role="status" className="min-h-6 text-muted-foreground">
-          {tipsLoading
-            ? "Adding tips for each stop…"
-            : tour.tipsAvailable
-              ? "Tips are written by AI from the forecast and crowd estimate."
-              : "AI tips aren't available for this walk. Your route is not affected."}
-        </p>
-      )}
+      <p role="status" className="min-h-6 text-muted-foreground">
+        {tipsLoading
+          ? "Adding tips for each stop…"
+          : tour.tipsAvailable
+            ? "Tips are written by AI from the forecast and crowd estimate."
+            : "AI tips aren't available for this walk. Your route is not affected."}
+      </p>
 
       <ol className="mt-6">
         {tour.itinerary.map(
