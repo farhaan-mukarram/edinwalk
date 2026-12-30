@@ -4,9 +4,9 @@ import metres from "../data/walks.json";
 import type { Location, Theme, Tour, TourPreferences, Weather } from "../types";
 import { estimateCrowds } from "./conditions";
 import { daylight } from "./daylight";
-import { openOn } from "./openingHours";
+import { hoursUnknown, openOn, type OpeningTimes } from "./openingHours";
 import { explainPick, pickTheme } from "./pickTheme";
-import { planRoute, timeRoute, type RouteInput, type Visit } from "./planRoute";
+import { planRoute, timeRoute, type RouteInput } from "./planRoute";
 import { toMinutes, toTime } from "./time";
 
 /** An easy walking speed, so nobody has to rush. Shown to visitors. */
@@ -48,46 +48,15 @@ const wayBack = (park: Location) =>
 /** 1 to 3, from how often people look the place up. */
 const interest = ({ views }: Location) => (views > 100_000 ? 3 : views > 20_000 ? 2 : 1);
 
-// Worth more than every other stop together
-const COMPULSORY = 1000;
+// Worth more than every other stop together: 15 of them at 12 each is 180. Much bigger numbers slow HiGHS down.
+const COMPULSORY = 200;
 
 const place = (id: string) => EDINBURGH_LOCATIONS.find((l) => l.id === id)!;
 
 // Longest wait outside a stop before we'd rather leave it out
 const MAX_WAIT = 20;
 
-/** Plans backwards from sunset, so the walk sets off as late as it can. Swaps shared stops that no longer fit. */
-const planToSunset = (input: RouteInput, shared?: string[]) => {
-  const { origin, walkMin } = input;
-  const walkFromOrigin = (id: string) => (origin && origin !== id ? walkMin(origin, id) : 0);
-  const backwards: RouteInput = {
-    start: -input.end,
-    end: -input.start,
-    maxWait: input.maxWait,
-    walkMin: (from, to) => walkMin(to, from),
-    candidates: input.candidates.map(({ id, visitMin, value, open, cantBeFirst }) => ({
-      id,
-      visitMin,
-      value,
-      open: open && { from: -open.to, to: -open.from },
-      // The end of the backwards walk is where the real one sets off
-      walkBackMin: !origin && cantBeFirst ? Infinity : walkFromOrigin(id),
-    })),
-  };
-  const endsAtView = (id?: string) => id !== undefined && place(id).sunsetView;
-  const kept = shared && endsAtView(shared.at(-1)) ? timeRoute(backwards, [...shared].reverse()) : null;
-  const route = (kept ?? planRoute(backwards)).reverse().map(
-    (v, i, all): Visit => ({
-      id: v.id,
-      walkMin: i ? walkMin(all[i - 1].id, v.id) : walkFromOrigin(v.id),
-      arrive: -v.leave,
-      leave: -v.arrive,
-    }),
-  );
-  return endsAtView(route.at(-1)?.id) ? route : [];
-};
-
-export const buildTour = (preferences: TourPreferences, weather: Weather): Tour => {
+export const buildTour = async (preferences: TourPreferences, weather: Weather, times: OpeningTimes): Promise<Tour> => {
   const { theme, date, startPoint, mustInclude } = preferences;
   const { start: earliest, end: latest } = walkWindow(preferences);
   const walkMin = (a: string, b: string) =>
@@ -96,6 +65,7 @@ export const buildTour = (preferences: TourPreferences, weather: Weather): Tour 
   const input: RouteInput = {
     start: earliest,
     end: latest,
+    late: theme === "sunset",
     maxWait: MAX_WAIT,
     origin: startPoint,
     walkMin,
@@ -112,25 +82,24 @@ export const buildTour = (preferences: TourPreferences, weather: Weather): Tour 
         id: l.id,
         visitMin: l.visitMin,
         value: l.id === mustInclude ? COMPULSORY : interest(l) * (weather.wet && l.indoor ? 4 : 1),
-        open: openOn(l, date, walkBackMin(l), l.visitMin),
+        open: openOn(l, date, times, walkBackMin(l)),
         cantBeFirst: l.holyroodPark,
-        // The way there needs daylight too. A sunset walk is never long enough to begin before sunrise.
+        // The way there needs daylight too
         setOffFrom: l.holyroodPark ? daylight(date).sunrise : undefined,
         walkBackMin: walkBackMin(l),
       };
     }),
   };
   const { stops } = preferences;
-  const route =
-    theme === "sunset"
-      ? planToSunset(input, stops)
-      : ((stops && timeRoute(input, stops)) ?? planRoute(input));
+  const endsWell = (ids: string[]) => theme !== "sunset" || (ids.length > 0 && !!place(ids.at(-1)!).sunsetView);
+  let route = (stops && endsWell(stops) && timeRoute(input, stops)) || (await planRoute(input));
+  if (!endsWell(route.map((v) => v.id))) route = [];
   // A sunset walk sets off just in time. The others start when asked.
   const setOff = theme === "sunset" && route.length ? route[0].arrive - route[0].walkMin : earliest;
   // Setting off from Holyrood Park has the same daylight limits as stopping there
   const origin = startPoint ? place(startPoint) : undefined;
-  const light = origin?.holyroodPark && openOn(origin, date, walkBackMin(origin));
-  if (light && (setOff < light.from || setOff > light.to)) route.length = 0;
+  const light = origin?.holyroodPark && openOn(origin, date, times, walkBackMin(origin));
+  if (light && (setOff < light.from || setOff > light.to)) route = [];
   const start = route.length ? setOff : earliest;
   const last = route.length ? place(route.at(-1)!.id) : undefined;
   const backTo = last?.holyroodPark ? wayBack(last) : undefined;
@@ -152,6 +121,8 @@ export const buildTour = (preferences: TourPreferences, weather: Weather): Tour 
     origin: startPoint !== route[0]?.id ? origin : undefined,
     walkBack: last && backTo && { id: backTo.id, to: backTo.name, min: walkBackMin(last) },
     leftOut: mustInclude && !route.some((v) => v.id === mustInclude) ? place(mustInclude) : undefined,
+    hoursUnknown: Object.keys(times).length === 0,
+    leftOutUnknown: !!mustInclude && hoursUnknown(place(mustInclude), times),
     replanned: stops !== undefined && stops.join() !== route.map((v) => v.id).join(),
     start: toTime(start),
     end: toTime(end),
@@ -165,7 +136,7 @@ export const buildTour = (preferences: TourPreferences, weather: Weather): Tour 
 };
 
 /** Our pick for the visitor, or another walk if ours leaves out the place they asked for or has no stops. */
-export const recommendTour = (options: Omit<TourPreferences, "theme">, weather: Weather) => {
+export const recommendTour = async (options: Omit<TourPreferences, "theme">, weather: Weather, times: OpeningTimes) => {
   const pick = pickTheme(weather, options.date, options.startTime, options.durationHours);
   const asked = options.mustInclude ? place(options.mustInclude) : undefined;
   const others: Theme[] = ["old-and-new-town", "dark-history", "nature"];
@@ -177,7 +148,7 @@ export const recommendTour = (options: Omit<TourPreferences, "theme">, weather: 
   );
   let fallback: Tour | undefined;
   for (const theme of order) {
-    const tour = buildTour({ ...options, theme }, weather);
+    const tour = await buildTour({ ...options, theme }, weather, times);
     if (!tour.itinerary.length) continue;
     if (!tour.leftOut) {
       if (theme === pick) return { tour, reason: explainPick(tour) };
@@ -190,7 +161,7 @@ export const recommendTour = (options: Omit<TourPreferences, "theme">, weather: 
     }
     if (!fallback || theme === pick) fallback = tour;
   }
-  if (!fallback) return { tour: buildTour({ ...options, theme: pick }, weather), reason: undefined };
+  if (!fallback) return { tour: await buildTour({ ...options, theme: pick }, weather, times), reason: undefined };
   return { tour: fallback, reason: fallback.theme === pick ? explainPick(fallback) : undefined };
 };
 

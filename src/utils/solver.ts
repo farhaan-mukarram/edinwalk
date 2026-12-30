@@ -1,0 +1,36 @@
+type Reply = { id: number; chosen: string[]; error?: undefined } | { id: number; error: string };
+
+let worker: Worker | undefined;
+let count = 0;
+const waiting = new Map<number, { resolve: (chosen: string[]) => void; reject: (error: Error) => void }>();
+
+const startWorker = () => {
+  const started = new Worker(new URL("./solver.worker.ts", import.meta.url), { type: "module" });
+  started.onmessage = ({ data }: MessageEvent<Reply>) => {
+    const caller = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.error === undefined) caller?.resolve(data.chosen);
+    else caller?.reject(new Error(data.error));
+  };
+  started.onerror = (event) => {
+    waiting.forEach(({ reject }) => reject(new Error(event.message || "The planner didn't load")));
+    stopSolving();
+  };
+  return started;
+};
+
+/** Runs HiGHS away from the page, which would freeze while it works. Returns the choices it made. */
+export const solve = (model: string) =>
+  new Promise<string[]>((resolve, reject) => {
+    worker ??= startWorker();
+    waiting.set(++count, { resolve, reject });
+    worker.postMessage({ id: count, model });
+  });
+
+/** Drops any walk still being planned, so a newer one doesn't have to queue behind it. */
+export const stopSolving = () => {
+  if (!waiting.size) return;
+  worker?.terminate();
+  worker = undefined;
+  waiting.clear();
+};

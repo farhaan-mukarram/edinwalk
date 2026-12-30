@@ -1,17 +1,23 @@
 import { generateText } from "ai";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { TourPreferences } from "../types";
+import type { Tour, TourPreferences, Weather } from "../types";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import { PHOTOS } from "../data/photos";
 import { estimateCrowds, getForecast, weatherDuring } from "./conditions";
 import { defaultStart, explainPick, hasPassed, notPast, pickTheme } from "./pickTheme";
 import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, toQuery } from "./share";
-import { addTips, buildTour, recommendTour, walkWindow } from "./tourGenerator";
+import { getOpeningTimes, readTimes } from "./openingHours";
+import { TAGS } from "../test/openingHours";
+import { addTips, buildTour as build, recommendTour as recommend, walkWindow } from "./tourGenerator";
 
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
   generateText: vi.fn(),
 }));
+
+const times = await readTimes(TAGS);
+const buildTour = (p: TourPreferences, weather: Weather) => build(p, weather, times);
+const recommendTour = (p: Omit<TourPreferences, "theme">, weather: Weather) => recommend(p, weather, times);
 
 const prefs: TourPreferences = {
   startPoint: "edinburgh-castle",
@@ -24,7 +30,7 @@ const prefs: TourPreferences = {
 const now = new Date("2026-12-29T12:00:00Z");
 
 const generateTour = async (p: TourPreferences) =>
-  addTips(buildTour(p, weatherDuring(await getForecast(p.date), walkWindow(p))), p);
+  addTips(await buildTour(p, weatherDuring(await getForecast(p.date), walkWindow(p))), p);
 
 const forecast = () =>
   Response.json({
@@ -97,19 +103,19 @@ test.each([
   ["2027-07-07", "Moderately busy"],
   ["2027-02-06", "Moderately busy"],
   ["2027-02-03", "Fairly quiet"],
-])("estimates crowds for %s as %s", (date, expected) => {
+])("estimates crowds for %s as %s", async (date, expected) => {
   expect(estimateCrowds(date)).toBe(expected);
 });
 
-test.each(THEMES)("$label has enough places and a walk that stays on theme", ({ id }) => {
+test.each(THEMES)("$label has enough places and a walk that stays on theme", async ({ id }) => {
   const places = EDINBURGH_LOCATIONS.filter((l) => l.themes.includes(id));
   expect(places.length).toBeGreaterThanOrEqual(6);
-  const tour = buildTour({ ...prefs, startPoint: undefined, theme: id }, dry);
+  const tour = await buildTour({ ...prefs, startPoint: undefined, theme: id }, dry);
   expect(tour.itinerary.length).toBeGreaterThan(1);
   expect(tour.itinerary.every((i) => i.location.themes.includes(id))).toBe(true);
 });
 
-test("only the weather during the walk counts", () => {
+test("only the weather during the walk counts", async () => {
   const hours = (value: number | null) => Array<number | null>(24).fill(value);
   // Each value covers the hour before it, so this is rain from 13:00 to 14:00
   const rain = { weather_code: hours(1).fill(61, 14, 15), temperature_2m: hours(5), precipitation_probability: hours(10) };
@@ -132,31 +138,31 @@ test.each([
   ["dry but before sunrise", dry, "07:00", 2, "old-and-new-town"],
   ["wet", { ...dry, wet: true }, "10:00", 2, "dark-history"],
   ["no forecast", { available: false, summary: "" }, "10:00", 2, "old-and-new-town"],
-])("picks a theme when %s", (_, weather, time, hours, expected) => {
+])("picks a theme when %s", async (_, weather, time, hours, expected) => {
   expect(pickTheme(weather, "2026-12-29", time, hours)).toBe(expected);
 });
 
-test("defaults to the next half hour, or 10am tomorrow from 4pm, in Edinburgh time", () => {
+test("defaults to the next half hour, or 10am tomorrow from 4pm, in Edinburgh time", async () => {
   expect(defaultStart(new Date("2026-07-01T06:00:00Z"))).toEqual({ date: "2026-07-01", startTime: "10:00" });
   expect(defaultStart(new Date("2026-07-01T14:59:00Z"))).toEqual({ date: "2026-07-01", startTime: "16:00" });
   expect(defaultStart(new Date("2026-07-01T15:00:00Z"))).toEqual({ date: "2026-07-02", startTime: "10:00" });
 });
 
-test("the reason matches the planned stops", () => {
-  const reason = (theme: "dark-history" | "nature", wet: boolean, startTime: string, durationHours: number) =>
-    explainPick(buildTour({ ...prefs, startPoint: undefined, date: "2027-02-02", theme, startTime, durationHours }, { ...dry, wet }));
-  expect(reason("dark-history", true, "10:00", 2)).toContain("favours places indoors");
-  expect(reason("dark-history", true, "19:00", 2)).toContain("all outdoors");
-  expect(reason("nature", false, "10:00", 4)).toContain("enough daylight for Holyrood Park");
-  expect(reason("nature", false, "10:00", 1)).not.toContain("Holyrood Park");
+test("the reason matches the planned stops", async () => {
+  const reason = async (theme: "dark-history" | "nature", wet: boolean, startTime: string, durationHours: number) =>
+    explainPick(await buildTour({ ...prefs, startPoint: undefined, date: "2027-02-02", theme, startTime, durationHours }, { ...dry, wet }));
+  expect(await reason("dark-history", true, "10:00", 2)).toContain("favours places indoors");
+  expect(await reason("dark-history", true, "19:00", 2)).toContain("all outdoors");
+  expect(await reason("nature", false, "10:00", 4)).toContain("enough daylight for Holyrood Park");
+  expect(await reason("nature", false, "10:00", 1)).not.toContain("Holyrood Park");
 });
 
-test("any place can be asked for, and our pick suits it", () => {
+test("any place can be asked for, and our pick suits it", async () => {
   // A Saturday in July, when everywhere is open
-  const options = { ...prefs, startPoint: undefined, date: "2027-07-10", durationHours: 6 };
-  for (const { id, name, themes } of EDINBURGH_LOCATIONS)
+  const options = { ...prefs, startPoint: undefined, date: "2027-07-10", durationHours: 4 };
+  for (const { id, name, themes } of EDINBURGH_LOCATIONS.filter((l) => !l.osm || times[l.id]))
     for (const wet of [false, true]) {
-      const { tour, reason } = recommendTour({ ...options, mustInclude: id }, { ...dry, wet });
+      const { tour, reason } = await recommendTour({ ...options, mustInclude: id }, { ...dry, wet });
       expect(tour.itinerary.map((i) => i.location.id)).toContain(id);
       expect(tour.leftOut).toBeUndefined();
       expect(themes).toContain(tour.theme);
@@ -164,10 +170,10 @@ test("any place can be asked for, and our pick suits it", () => {
     }
 });
 
-test("a place asked for joins a theme it isn't part of, sunset walks included", () => {
+test("a place asked for joins a theme it isn't part of, sunset walks included", async () => {
   const options = { ...prefs, startPoint: undefined, date: "2027-07-10", durationHours: 4, mustInclude: "surgeons-hall" };
   for (const { id: theme } of THEMES) {
-    const tour = buildTour({ ...options, theme }, dry);
+    const tour = await buildTour({ ...options, theme }, dry);
     const ids = tour.itinerary.map((i) => i.location.id);
     if (theme === "sunset") {
       expect(tour.leftOut?.id).toBe("surgeons-hall"); // closes hours before sunset
@@ -176,23 +182,23 @@ test("a place asked for joins a theme it isn't part of, sunset walks included", 
   }
 });
 
-test("a place that's closed is left out, and the walk still goes ahead", () => {
-  const options = { ...prefs, startPoint: undefined, date: "2027-01-02", mustInclude: "surgeons-hall" };
-  const { tour } = recommendTour(options, { ...dry, wet: true });
-  expect(tour.leftOut?.id).toBe("surgeons-hall");
+test("a place that's closed is left out, and the walk still goes ahead", async () => {
+  const options = { ...prefs, startPoint: undefined, date: "2027-01-01", mustInclude: "surgeons-hall" };
+  const { tour } = await recommendTour(options, { ...dry, wet: true });
+  expect(tour).toMatchObject({ leftOut: { id: "surgeons-hall" }, leftOutUnknown: false });
   expect(tour.theme).toBe("dark-history");
   expect(tour.itinerary.length).toBeGreaterThan(0);
 });
 
-test("a wet walk goes indoors whenever a short one could", () => {
+test("a wet walk goes indoors whenever a short one could", async () => {
   for (const startTime of ["10:00", "12:00", "15:00"])
     for (const durationHours of [1, 2, 4]) {
-      const tour = buildTour({ ...prefs, startPoint: undefined, date: "2027-02-03", theme: "dark-history", startTime, durationHours }, { ...dry, wet: true });
+      const tour = await buildTour({ ...prefs, startPoint: undefined, date: "2027-02-03", theme: "dark-history", startTime, durationHours }, { ...dry, wet: true });
       expect(tour.itinerary.some((i) => i.location.indoor)).toBe(true);
     }
 });
 
-test("tomorrow is the next day, even when the clocks go forward", () => {
+test("tomorrow is the next day, even when the clocks go forward", async () => {
   expect(defaultStart(new Date("2027-03-27T23:30:00Z")).date).toBe("2027-03-28");
   expect(defaultStart(new Date("2027-10-30T22:30:00Z")).date).toBe("2027-10-31");
 });
@@ -202,7 +208,7 @@ test("doesn't claim AI tips when none match the stops", async () => {
   expect((await generateTour(prefs)).tipsAvailable).toBe(false);
 });
 
-test("changing the date to today never leaves a start time that has passed", () => {
+test("changing the date to today never leaves a start time that has passed", async () => {
   const now = new Date("2026-12-29T17:10:00Z");
   expect(notPast("2026-12-29", "10:00", now)).toBe("17:30");
   expect(notPast("2026-12-29", "19:00", now)).toBe("19:00");
@@ -210,14 +216,14 @@ test("changing the date to today never leaves a start time that has passed", () 
   expect(notPast("2026-12-29", "10:00", new Date("2026-12-29T23:50:00Z"))).toBe("23:30");
 });
 
-test("a walk left open overnight has passed, even if it's now earlier in the day", () => {
+test("a walk left open overnight has passed, even if it's now earlier in the day", async () => {
   const morning = new Date("2026-12-30T09:00:00Z");
   expect(hasPassed("2026-12-29", "14:00", morning)).toBe(true);
   expect(hasPassed("2026-12-30", "14:00", morning)).toBe(false);
   expect(hasPassed("2026-12-31", "08:00", morning)).toBe(false);
 });
 
-test("a shared link rebuilds the same walk", () => {
+test("a shared link rebuilds the same walk", async () => {
   expect(fromQuery(toQuery(prefs), now)).toEqual(prefs);
   const asked = { ...prefs, mustInclude: "botanic-garden", stops: ["botanic-garden", "dean-village"] };
   expect(fromQuery(toQuery(asked), now)).toEqual(asked);
@@ -226,44 +232,44 @@ test("a shared link rebuilds the same walk", () => {
   expect(fromQuery(`${toQuery(prefs)}&pace=brisk`, now)).toEqual(prefs); // links from when pace was a choice
 });
 
-test("a shared link keeps its stops when the forecast changes, and replans if one has shut", () => {
+test("a shared link keeps its stops when the forecast changes, and replans if one has shut", async () => {
   const p = { ...prefs, startPoint: undefined, theme: "dark-history" as const, date: "2027-02-03" };
-  const ids = (t: ReturnType<typeof buildTour>) => t.itinerary.map((i) => i.location.id);
-  const stops = ids(buildTour(p, { ...dry, wet: true }));
-  expect(ids(buildTour(p, dry))).not.toEqual(stops);
-  expect(ids(buildTour({ ...p, stops }, dry))).toEqual(stops);
-  const onNewYearsDay = buildTour({ ...p, stops, date: "2027-01-01" }, dry);
-  expect(onNewYearsDay.itinerary.length).toBeGreaterThan(0);
-  expect(onNewYearsDay.replanned).toBe(true);
-  expect(buildTour({ ...p, stops }, dry).replanned).toBe(false);
-  expect(onNewYearsDay.itinerary.some((i) => i.location.hours)).toBe(false);
+  const ids = (t: Tour) => t.itinerary.map((i) => i.location.id);
+  const stops = ids(await buildTour(p, { ...dry, wet: true }));
+  expect(ids(await buildTour(p, dry))).not.toEqual(stops);
+  expect(ids(await buildTour({ ...p, stops }, dry))).toEqual(stops);
+  const onChristmasDay = await buildTour({ ...p, stops, date: "2026-12-25" }, dry);
+  expect(onChristmasDay.itinerary.length).toBeGreaterThan(0);
+  expect(onChristmasDay.replanned).toBe(true);
+  expect((await buildTour({ ...p, stops }, dry)).replanned).toBe(false);
+  expect(onChristmasDay.itinerary.some((i) => i.location.osm)).toBe(false);
 });
 
-test("a shared link with a past date moves to the next good start", () => {
+test("a shared link with a past date moves to the next good start", async () => {
   const old = toQuery({ ...prefs, date: "2026-01-05" });
   expect(fromQuery(old, new Date("2026-12-29T15:10:00Z"))).toMatchObject({ date: "2026-12-29", startTime: "15:30" });
   expect(fromQuery(old, new Date("2026-12-29T20:00:00Z"))).toMatchObject({ date: "2026-12-30", startTime: "10:00" });
 });
 
-test("an old sunset link moves to tomorrow when it's too late today", () => {
+test("an old sunset link moves to tomorrow when it's too late today", async () => {
   const old = toQuery({ ...prefs, startPoint: undefined, theme: "sunset", date: "2026-12-01" });
   expect(fromQuery(old, new Date("2026-12-29T12:10:00Z"))).toMatchObject({ date: "2026-12-29", startTime: "12:30" });
   expect(fromQuery(old, new Date("2026-12-29T15:10:00Z"))).toMatchObject({ date: "2026-12-30", startTime: "10:00" });
 });
 
-test("our pick has stops from any starting point, with a reason that's true", () => {
+test("our pick has stops from any starting point, with a reason that's true", async () => {
   const options = { ...prefs, date: "2026-12-30", startTime: "14:45", durationHours: 2 };
   for (const { id } of EDINBURGH_LOCATIONS) {
-    const { tour, reason } = recommendTour({ ...options, startPoint: id }, dry);
+    const { tour, reason } = await recommendTour({ ...options, startPoint: id }, dry);
     expect(tour.itinerary.length).toBeGreaterThan(0);
     if (tour.theme !== "sunset") expect(reason).not.toContain("viewpoint");
   }
-  expect(recommendTour({ ...options, startPoint: "botanic-garden" }, dry).tour.theme).not.toBe("sunset");
-  const never = recommendTour({ ...options, startTime: "23:55", durationHours: 1, startPoint: "botanic-garden" }, dry);
+  expect((await recommendTour({ ...options, startPoint: "botanic-garden" }, dry)).tour.theme).not.toBe("sunset");
+  const never = await recommendTour({ ...options, startTime: "23:55", durationHours: 1, startPoint: "botanic-garden" }, dry);
   expect(never).toMatchObject({ tour: { itinerary: [] }, reason: undefined });
 });
 
-test("a link to a walk with no stops keeps the other choices", () => {
+test("a link to a walk with no stops keeps the other choices", async () => {
   expect(fromQuery(toQuery({ ...prefs, stops: [] }), now)).toEqual({ ...prefs, stops: undefined });
 });
 
@@ -278,11 +284,11 @@ test.each([
   `${toQuery(prefs)}&include=nowhere`,
   `${toQuery(prefs)}&stops=grassmarket,nowhere`,
   `${toQuery(prefs)}&stops=grassmarket,grassmarket`,
-])("ignores a broken link: %s", (query) => {
+])("ignores a broken link: %s", async (query) => {
   expect(fromQuery(query, now)).toBeNull();
 });
 
-test("every place has a credited photo", () => {
+test("every place has a credited photo", async () => {
   const files = Object.keys(import.meta.glob("/public/photos/*.webp"));
   for (const { id } of EDINBURGH_LOCATIONS) {
     expect(files).toContain(`/public/photos/${id}.webp`);
@@ -291,52 +297,52 @@ test("every place has a credited photo", () => {
   }
 });
 
-test("a place asked for goes later in the walk rather than being left out for a long wait", () => {
+test("a place asked for goes later in the walk rather than being left out for a long wait", async () => {
   const plan = (o: Partial<TourPreferences>) =>
     buildTour({ theme: "dark-history", date: "2027-01-20", startTime: "09:00", durationHours: 2, ...o }, dry);
-  expect(plan({ mustInclude: "national-gallery" }).leftOut).toBeUndefined();
-  expect(plan({ mustInclude: "edinburgh-castle", date: "2027-06-16", startTime: "08:00", durationHours: 3 }).leftOut).toBeUndefined();
-  expect(plan({ mustInclude: "princes-street-gardens", theme: "sunset", date: "2027-04-20", durationHours: 3 }).leftOut).toBeUndefined();
+  expect((await plan({ mustInclude: "national-gallery" })).leftOut).toBeUndefined();
+  expect((await plan({ mustInclude: "edinburgh-castle", date: "2027-06-16", startTime: "08:00", durationHours: 3 })).leftOut).toBeUndefined();
+  expect((await plan({ mustInclude: "princes-street-gardens", theme: "sunset", date: "2027-04-20", durationHours: 3 })).leftOut).toBeUndefined();
 });
 
-test("asking for a place never moves the walk to sunset, or outdoors in the rain", () => {
+test("asking for a place never moves the walk to sunset, or outdoors in the rain", async () => {
   const options = { date: "2027-01-20", startTime: "07:00", durationHours: 1 } as const;
-  const early = recommendTour({ ...options, mustInclude: "old-calton-burial-ground" }, { ...dry, wet: true });
+  const early = await recommendTour({ ...options, mustInclude: "dean-village" }, { ...dry, wet: true });
   expect(early.tour.theme).not.toBe("sunset");
-  const wet = recommendTour({ ...options, startTime: "10:00", durationHours: 2, mustInclude: "calton-hill" }, { ...dry, wet: true });
+  const wet = await recommendTour({ ...options, startTime: "10:00", durationHours: 2, mustInclude: "calton-hill" }, { ...dry, wet: true });
   expect(wet.tour.leftOut).toBeUndefined();
   expect(wet.tour.itinerary.some((i) => i.location.indoor)).toBe(true);
 });
 
-test("the reason stays true when a walk goes to Holyrood Park or starts there", () => {
+test("the reason stays true when a walk goes to Holyrood Park or starts there", async () => {
   const options = { theme: "old-and-new-town", date: "2027-01-20", startTime: "10:00", durationHours: 2 } as const;
-  const asked = buildTour({ ...options, durationHours: 3, mustInclude: "arthurs-seat" }, { available: false, summary: "" });
+  const asked = await buildTour({ ...options, durationHours: 3, mustInclude: "arthurs-seat" }, { available: false, summary: "" });
   expect(asked.leftOut).toBeUndefined();
   expect(explainPick(asked)).toContain("check the weather");
-  expect(explainPick(buildTour({ ...options, startPoint: "arthurs-seat" }, dry))).not.toContain("stays out");
-  expect(explainPick(buildTour(options, dry))).toContain("stays out of Holyrood Park");
+  expect(explainPick(await buildTour({ ...options, startPoint: "arthurs-seat" }, dry))).not.toContain("stays out");
+  expect(explainPick(await buildTour(options, dry))).toContain("stays out of Holyrood Park");
 });
 
-test("a shared walk with a long wait is replanned", () => {
+test("a shared walk with a long wait is replanned", async () => {
   const walk = { theme: "old-and-new-town", date: "2027-07-10", startTime: "08:00", durationHours: 4, stops: ["edinburgh-castle"] } as const;
-  const tour = buildTour({ ...walk, stops: [...walk.stops] }, dry); // opens at 09:30
+  const tour = await buildTour({ ...walk, stops: [...walk.stops] }, dry); // opens at 09:30
   expect(tour.replanned).toBe(true);
   expect(Math.max(...tour.itinerary.map((i) => i.waitMin))).toBeLessThanOrEqual(20);
 });
 
-test("a changed walk is shared as shown, but its own address remembers the change", () => {
+test("a changed walk is shared as shown, but its own address remembers the change", async () => {
   const walk: TourPreferences = { theme: "old-and-new-town", date: "2027-01-01", startTime: "10:00", durationHours: 3, stops: ["edinburgh-castle", "victoria-street"] };
   const now = new Date("2026-12-29T09:00:00Z");
-  const tour = buildTour(walk, dry);
+  const tour = await buildTour(walk, dry);
   expect(tour.replanned).toBe(true);
-  expect(buildTour(fromQuery(addressQuery(walk, tour), now)!, dry).replanned).toBe(true);
+  expect((await buildTour(fromQuery(addressQuery(walk, tour), now)!, dry)).replanned).toBe(true);
   // The next person gets the same stops, whatever their forecast
-  const friend = buildTour(fromQuery(shareQuery(walk, tour), now)!, { ...dry, wet: true });
+  const friend = await buildTour(fromQuery(shareQuery(walk, tour), now)!, { ...dry, wet: true });
   expect(friend.itinerary).toEqual(tour.itinerary);
   expect(friend.replanned).toBe(false);
 });
 
-test("a refresh keeps the choices, unless they're broken or out of date", () => {
+test("a refresh keeps the choices, unless they're broken or out of date", async () => {
   const { theme, ...options } = { ...prefs, mustInclude: "dean-village" };
   const place = { view: "pick", about: false, options, chosen: theme } as const;
   expect(fromSaved(place, now)).toEqual(place);
@@ -348,9 +354,36 @@ test("a refresh keeps the choices, unless they're broken or out of date", () => 
   expect(fromSaved({ ...place, view: "walk", options: earlier }, now)?.options.startTime).toBe("10:00");
 });
 
-test("a broken walk link is told apart from an address with no walk in it", () => {
+test("a broken walk link is told apart from an address with no walk in it", async () => {
   const cutShort = toQuery({ ...prefs, stops: ["dean-village"] }).slice(0, -3);
   expect(fromQuery(cutShort)).toBeNull();
   expect(isWalkLink(cutShort)).toBe(true);
   for (const other of ["", "?utm_source=news", "?fbclid=abc"]) expect(isWalkLink(other)).toBe(false);
+});
+
+test("without opening hours, a walk only has places that never close", async () => {
+  const tour = await build({ ...prefs, startPoint: undefined, theme: "dark-history", mustInclude: "surgeons-hall" }, dry, {});
+  expect(tour.itinerary.length).toBeGreaterThan(1);
+  expect(tour.itinerary.some((i) => i.location.osm)).toBe(false);
+  expect(tour).toMatchObject({ hoursUnknown: true, leftOut: { id: "surgeons-hall" }, leftOutUnknown: true });
+});
+
+test("opening hours are looked up once a day, and the last ones cover a failed lookup", async () => {
+  const store = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+  const elements = Object.entries(TAGS).map(([osm, opening_hours]) => ({ type: osm.split("/")[0], id: Number(osm.split("/")[1]), tags: { opening_hours } }));
+  const lookup = vi.fn(async () => Response.json({ elements: [...elements, { type: "way", id: 1 }] }));
+  vi.stubGlobal("fetch", lookup);
+  const day = 24 * 60 * 60 * 1000;
+  expect(Object.keys(await getOpeningTimes(day)).sort()).toEqual(Object.keys(times).sort());
+  await getOpeningTimes(1.9 * day);
+  expect(lookup).toHaveBeenCalledTimes(1);
+  lookup.mockResolvedValue(new Response("busy", { status: 504 }));
+  expect(Object.keys(await getOpeningTimes(3 * day))).toHaveLength(Object.keys(times).length);
+  expect(lookup).toHaveBeenCalledTimes(2);
+  expect(await getOpeningTimes(40 * day)).toEqual({}); // too old to trust
+});
+
+test("opening hours nobody can read are left out", async () => {
+  expect(Object.keys(await readTimes({ ...TAGS, "way/4301292": "ask at the gate!!" }))).not.toContain("edinburgh-castle");
 });

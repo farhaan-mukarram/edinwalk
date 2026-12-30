@@ -73,7 +73,7 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({ titl
       <Facts
         title="What to double-check"
         facts={[
-          ['Opening times', 'We checked them in December 2026, but they change. The full walk links to the websites of places with opening times.'],
+          ['Opening times', "They come from OpenStreetMap, which volunteers keep up to date, so some can be wrong. If a place has none, we leave it out. The full walk links to each place's website, so check before you go."],
           ['Visit and walking times', "They're estimates, and don't include queues or booked entry slots."],
           ['Crowds', "They're estimated from the season and weekday, not live data."],
           ['Wind and paths on the hills', "The planner doesn't check either."],

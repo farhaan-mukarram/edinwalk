@@ -1,3 +1,5 @@
+import { solve } from "./solver";
+
 export interface Candidate {
   id: string;
   visitMin: number;
@@ -25,117 +27,170 @@ export interface RouteInput {
   walkMin: (from: string, to: string) => number;
   start: number;
   end: number;
+  /** Set off as late as possible, and treat start as only the earliest time to */
+  late?: boolean;
   /** Longest anyone should wait outside a stop */
   maxWait: number;
   /** Where the walk sets off from. Left out, it begins at the best first stop. */
   origin?: string;
 }
 
-const walkTo = (input: RouteInput, from: string | undefined, stop: Candidate) =>
-  from === undefined || from === stop.id ? 0 : input.walkMin(from, stop.id);
+const walkTo = (input: RouteInput, from: string | undefined, to: string) =>
+  from === undefined || from === to ? 0 : input.walkMin(from, to);
 
-const visit = (input: RouteInput, from: string | undefined, now: number, stop: Candidate, walkMin = walkTo(input, from, stop)): Visit | null => {
+const visit = (input: RouteInput, from: string | undefined, now: number, stop: Candidate): Visit | null => {
   if (!stop.open || (from === undefined && stop.cantBeFirst)) return null;
   if (from !== stop.id && now < (stop.setOffFrom ?? -Infinity)) return null;
+  const walkMin = walkTo(input, from, stop.id);
   const arrive = Math.max(now + walkMin, stop.open.from);
   if (arrive - walkMin - now > input.maxWait) return null;
   const leave = arrive + stop.visitMin;
   return leave <= Math.min(stop.open.to, input.end) ? { id: stop.id, walkMin, arrive, leave } : null;
 };
 
-const finish = (stop: Candidate, { leave }: Visit) => leave + (stop.walkBackMin ?? 0);
-
-/** Times a fixed list of stops, or returns null if any of them no longer fits. */
-export const timeRoute = (input: RouteInput, ids: string[]): Visit[] | null => {
+const timeFrom = (input: RouteInput, start: number, ids: string[]): Visit[] | null => {
   const route: Visit[] = [];
   let stop: Candidate | undefined;
   for (const id of ids) {
     stop = input.candidates.find((c) => c.id === id);
     const last = route.at(-1);
-    const next = stop && visit(input, last?.id ?? input.origin, last?.leave ?? input.start, stop);
+    const next = stop && visit(input, last?.id ?? input.origin, last?.leave ?? start, stop);
     if (!next) return null;
     route.push(next);
   }
-  return stop && finish(stop, route.at(-1)!) > input.end ? null : route;
+  return route.length && route.at(-1)!.leave + (stop?.walkBackMin ?? 0) > input.end ? null : route;
+};
+
+/** Times a fixed list of stops, or returns null if any of them no longer fits. */
+export const timeRoute = (input: RouteInput, ids: string[]): Visit[] | null => {
+  for (let start = input.late ? input.end : input.start; start >= input.start; start--) {
+    const route = timeFrom(input, start, ids);
+    if (route) return route;
+  }
+  return null;
 };
 
 /**
- * Finds the most valuable route that fits, and the quickest of those that tie. If they finish
- * together because the last stop has to wait, it takes the one that gets there first.
- * Exact: for each set of stops and last stop, only the earliest finish can matter, unless a stop
- * still to come opens, or can be set off for, so late that finishing later helps. Then it keeps them all.
+ * Writes the walk as a model for HiGHS, in the CPLEX LP format.
+ * All times are in minutes after input.start.
+ *
+ * Yes or no choices:   visit_i, first_i, last_i, go_i_j (walk from i to j), wait_i (for i to open)
+ * Times:               at_i (arrival), setOff, finish
  */
-// shortcut: work doubles with each extra candidate, switch to a heuristic above about 16 per theme
-export const planRoute = (input: RouteInput): Visit[] => {
-  const stops = input.candidates.filter((c) => c.open && c.value > 0);
-  const n = stops.length;
-  const walks = stops.map((from) => stops.map((to) => walkTo(input, from.id, to)));
-  const values = new Array<number>(2 ** n).fill(0);
-  interface State {
-    visit: Visit;
-    last: number;
-    /** When we get there, before any wait */
-    ready: number;
-    before?: State;
-  }
-  const states: (State[] | undefined)[] = new Array(2 ** n * n);
-  // From when leaving earlier is never worse, for all the stops not in each set
-  const settled = new Array<number>(2 ** n).fill(-Infinity);
-  for (let set = 2 ** n - 2; set >= 0; set--) {
-    const missing = 31 - Math.clz32(~set & (set + 1));
-    const { open, setOffFrom = -Infinity } = stops[missing];
-    settled[set] = Math.max(settled[set | (1 << missing)], open!.from - input.maxWait, setOffFrom);
-  }
-  let best: State | undefined;
-  let bestValue = 0;
-  let bestFinish = Infinity;
-  /** True if a and its tie-breaker come before b */
-  const sooner = (a: number, aReady: number, b: number, bReady: number) =>
-    a < b || (a === b && aReady < bReady);
-
-  /** True if one arrival is no later than another, and can't be too early for a stop further on */
-  const beats = (set: number, leave: number, ready: number, other: number, otherReady: number) =>
-    leave === other ? ready <= otherReady : leave < other && leave >= settled[set];
-
-  const consider = (set: number, last: number, value: number, found: Visit | null, before?: State) => {
-    if (!found) return;
-    const slot = set * n + last;
-    const ready = (before?.visit.leave ?? input.start) + found.walkMin;
-    const old = states[slot];
-    if (old) for (const o of old) if (beats(set, o.visit.leave, o.ready, found.leave, ready)) return;
-    const state = { visit: found, last, ready, before };
-    if (!old) states[slot] = [state];
-    else if (old.length === 1 && beats(set, found.leave, ready, old[0].visit.leave, old[0].ready)) old[0] = state;
-    else states[slot] = [...old.filter((o) => !beats(set, found.leave, ready, o.visit.leave, o.ready)), state];
-    const finished = finish(stops[last], found);
-    if (finished > input.end) return; // can't end here, but can still lead to another stop
-    if (value > bestValue || (value === bestValue && best && sooner(finished, ready, bestFinish, best.ready))) {
-      best = state;
-      bestValue = value;
-      bestFinish = finished;
-    }
+const writeModel = (input: RouteInput, stops: Candidate[]) => {
+  const length = input.end - input.start;
+  const latestStart = input.late ? length : 0;
+  const maxWait = Math.min(input.maxWait, length);
+  const after = (time: number) => time - input.start;
+  const rules: string[] = [];
+  const choices: string[] = [];
+  const times = [`0 <= setOff <= ${latestStart}`, `0 <= finish <= ${length}`];
+  const choice = (name: string) => {
+    choices.push(name);
+    return name;
+  };
+  // Rules that only count when a choice is made. `min` and `max` are the furthest the times can be
+  // from the limit otherwise: the tighter they are, the faster HiGHS is.
+  const atLeast = (time: string, limit: number, when: string, min: number) => {
+    if (min < limit) rules.push(`${time} - ${limit - min} ${when} >= ${min}`);
+  };
+  const atMost = (time: string, limit: number, when: string, max: number) => {
+    if (max > limit) rules.push(`${time} + ${max - limit} ${when} <= ${max}`);
   };
 
-  stops.forEach((stop, i) => consider(1 << i, i, stop.value, visit(input, input.origin, input.start, stop)));
-  for (let set = 1; set < 2 ** n; set++) {
-    const first = 31 - Math.clz32(set & -set);
-    const value = (values[set] = values[set & (set - 1)] + stops[first].value);
-    for (let last = 0; last < n; last++) {
-      for (const state of states[set * n + last] ?? [])
-        for (let i = 0; i < n; i++) {
-          if (set & (1 << i)) continue;
-          // Most routes lose to one we already have, so check that before building them
-          const seen = states[(set | (1 << i)) * n + i]?.[0];
-          const ready = state.visit.leave + walks[last][i];
-          const leave = Math.max(ready, stops[i].open!.from) + stops[i].visitMin;
-          if (seen && beats(set | (1 << i), seen.visit.leave, seen.ready, leave, ready)) continue;
-          const next = visit(input, stops[last].id, state.visit.leave, stops[i], walks[last][i]);
-          consider(set | (1 << i), i, value + stops[i].value, next, state);
-        }
-    }
-  }
+  const earliest = stops.map((s) => Math.max(0, after(s.open!.from)));
+  const latest = stops.map((s) => Math.min(length, after(s.open!.to)) - s.visitMin);
+  const into = stops.map((): string[] => []);
+  const outOf = stops.map((): string[] => []);
+  const firsts: string[] = [];
+  const minutes: string[] = []; // everything that takes time
 
-  const route: Visit[] = [];
-  for (let state = best; state; state = state.before) route.unshift(state.visit);
+  stops.forEach((stop, i) => {
+    choice(`visit_${i}`);
+    times.push(`${earliest[i]} <= at_${i} <= ${latest[i]}`);
+    minutes.push(`${stop.visitMin} visit_${i}`);
+    // Waiting means arriving before it opens, so the visit starts as it does
+    const wait = `${maxWait} ${choice(`wait_${i}`)}`;
+    atMost(`at_${i}`, earliest[i], `wait_${i}`, latest[i]);
+
+    /** The time from leaving one place to the start of this visit: the walk, and any wait */
+    const arrive = (since: string, gap: number, when: string, sinceMin: number, sinceMax: number) => {
+      atLeast(`at_${i} - ${since}`, gap, when, earliest[i] - sinceMax);
+      atMost(`at_${i} - ${since} - ${wait}`, gap, when, latest[i] - sinceMin);
+    };
+
+    if (input.origin || !stop.cantBeFirst) {
+      const first = choice(`first_${i}`);
+      const walk = walkTo(input, input.origin, stop.id);
+      firsts.push(first);
+      into[i].push(first);
+      minutes.push(`${walk} ${first}`);
+      arrive("setOff", walk, first, 0, latestStart);
+      if (input.origin !== stop.id) atLeast("setOff", after(stop.setOffFrom ?? input.start), first, 0);
+    }
+
+    const last = choice(`last_${i}`);
+    const back = stop.walkBackMin ?? 0;
+    outOf[i].push(last);
+    minutes.push(`${back} ${last}`);
+    atLeast(`finish - at_${i}`, stop.visitMin + back, last, -latest[i]);
+
+    stops.forEach((from, j) => {
+      const walk = walkTo(input, from.id, stop.id);
+      if (i === j || earliest[j] + from.visitMin + walk > latest[i]) return;
+      const go = choice(`go_${j}_${i}`);
+      into[i].push(go);
+      outOf[j].push(go);
+      minutes.push(`${walk} ${go}`);
+      arrive(`at_${j}`, from.visitMin + walk, go, earliest[j], latest[j]);
+      atLeast(`at_${j}`, after(stop.setOffFrom ?? input.start) - from.visitMin, go, earliest[j]);
+    });
+  });
+
+  const oneWay = (names: string[], i: number) => rules.push(`${[...names, `- visit_${i}`].join(" + ").replace("+ -", "-")} = 0`);
+  stops.forEach((_, i) => {
+    oneWay(into[i], i);
+    oneWay(outOf[i], i);
+  });
+  if (firsts.length) rules.push(`${firsts.join(" + ")} <= 1`);
+  // These two follow from the rules above, but saying them outright makes HiGHS many times faster
+  rules.push(`finish - setOff - ${minutes.join(" - ")} >= 0`);
+  const goes = new Set(choices);
+  stops.forEach((_, i) =>
+    stops.forEach((_, j) => {
+      if (goes.has(`go_${i}_${j}`) && goes.has(`go_${j}_${i}`)) rules.push(`go_${i}_${j} + go_${j}_${i} - visit_${i} <= 0`);
+    }),
+  );
+
+  // The most valuable stops, then the shortest day: a day is under 1,440 minutes long
+  const value = stops.map((s, i) => `${s.value * 1440} visit_${i}`).join(" + ");
+  return `Maximize
+ ${value} - finish + setOff
+Subject To
+ ${rules.join("\n ")}
+Bounds
+ ${times.join("\n ")}
+Binary
+ ${choices.join("\n ")}
+End`;
+};
+
+/** Finds the most valuable route that fits, and the quickest of those that tie. HiGHS picks the stops and their order. */
+export const planRoute = async (input: RouteInput): Promise<Visit[]> => {
+  const stops = input.candidates.filter(
+    ({ open, value, visitMin }) =>
+      open && value > 0 && Math.max(open.from, input.start) + visitMin <= Math.min(open.to, input.end),
+  );
+  if (!stops.length) return [];
+  const chosen = await solve(writeModel(input, stops));
+  const next = new Map(chosen.filter((name) => name.startsWith("go_")).map((name) => name.split("_").slice(1) as [string, string]));
+  const ids: string[] = [];
+  let at = chosen.find((name) => name.startsWith("first_"))?.split("_")[1];
+  while (at !== undefined) {
+    ids.push(stops[Number(at)].id);
+    at = next.get(at);
+  }
+  const route = timeRoute(input, ids);
+  if (!route) throw new Error(`HiGHS planned a walk that breaks the rules: ${ids}`);
   return route;
 };

@@ -12,13 +12,31 @@ import type { Selection, Theme, Tour } from "./types";
 import { getForecast, weatherDuring } from "./utils/conditions";
 import { daylight } from "./utils/daylight";
 import { formatDate } from "./utils/format";
+import { getOpeningTimes, type OpeningTimes } from "./utils/openingHours";
 import { defaultStart, hasPassed, today } from "./utils/pickTheme";
 import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, type Place } from "./utils/share";
+import { stopSolving } from "./utils/solver";
 import { toTime } from "./utils/time";
 import { addTips, buildTour, recommendTour, walkWindow, WALKING_KMH } from "./utils/tourGenerator";
 import { WalkProfile } from "./components/WalkProfile";
 import { WalkStats } from "./components/WalkStats";
 import { Button } from "@/components/ui/button";
+
+/** The walk for these choices, with our pick of theme if they haven't chosen one. */
+const makePlan = async (options: Options, chosen: Theme | null, forecast: Awaited<ReturnType<typeof getForecast>>, times: OpeningTimes) => {
+  const weather = weatherDuring(forecast, walkWindow({ ...options, theme: chosen ?? undefined }));
+  const recommended = await recommendTour(options, weather, times);
+  const preferences = { ...options, theme: chosen ?? recommended.tour.theme };
+  const ours = preferences.theme === recommended.tour.theme;
+  return {
+    options,
+    chosen,
+    preferences,
+    theme: THEMES.find((t) => t.id === preferences.theme)!,
+    reason: ours ? recommended.reason : undefined,
+    tour: ours ? recommended.tour : await buildTour(preferences, weather, times),
+  };
+};
 
 const everyMinute = (check: () => void) => {
   const timer = setInterval(check, 60_000);
@@ -49,13 +67,17 @@ function App() {
     }),
   }));
   const [forecast, setForecast] = React.useState<{ date: string; hours: Awaited<ReturnType<typeof getForecast>> } | null>(null);
+  const [times, setTimes] = React.useState<OpeningTimes | null>(null);
+  const [plan, setPlan] = React.useState<Awaited<ReturnType<typeof makePlan>> | null>(null);
+  const [failed, setFailed] = React.useState<unknown>(null);
   const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? saved?.chosen ?? null); // null means our pick
   const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(null);
   const tipsRequested = React.useRef<Tour | null>(null);
 
   const { date } = options;
-  // Until the forecast for this date arrives, the plan is still for the old date
-  const checking = forecast?.date !== date;
+  // Until the new walk is ready, the one on screen is still for the old choices
+  const checking = plan?.options !== options || plan.chosen !== chosen;
+  if (failed) throw failed; // to the error screen
 
   const title = React.useRef<HTMLHeadingElement>(null);
   const moved = React.useRef(false);
@@ -98,22 +120,22 @@ function App() {
       stale = true;
     };
   }, [date]);
+  React.useEffect(() => {
+    getOpeningTimes().then(setTimes, setFailed);
+  }, []);
 
-  const plan = React.useMemo(() => {
-    if (!forecast) return null;
-    // After a date change, keep the current walk on screen until the new forecast arrives
-    const { date, hours } = forecast;
-    const weather = weatherDuring(hours, walkWindow({ ...options, date, theme: chosen ?? undefined }));
-    const recommended = recommendTour({ ...options, date }, weather);
-    const preferences = { ...options, date, theme: chosen ?? recommended.tour.theme };
-    const ours = preferences.theme === recommended.tour.theme;
-    return {
-      preferences,
-      theme: THEMES.find((t) => t.id === preferences.theme)!,
-      reason: ours ? recommended.reason : undefined,
-      tour: ours ? recommended.tour : buildTour(preferences, weather),
+  React.useEffect(() => {
+    if (forecast?.date !== date || !times) return;
+    let stale = false;
+    makePlan(options, chosen, forecast.hours, times).then(
+      (next) => !stale && setPlan(next),
+      (error) => !stale && setFailed(error),
+    );
+    return () => {
+      stale = true;
+      stopSolving();
     };
-  }, [forecast, options, chosen]);
+  }, [forecast, times, options, chosen, date]);
 
   const empty = plan?.tour.itinerary.length === 0;
   // A shared walk with nothing left to show opens on the form instead, which then stays put
@@ -161,7 +183,7 @@ function App() {
   const intro = plan && tour && (
     <>
       <div className="space-y-1" aria-live="polite">
-        <p className="font-semibold text-muted-foreground">{checking ? "Checking the forecast…" : heading}</p>
+        <p className="font-semibold text-muted-foreground">{checking ? "Planning your walk…" : heading}</p>
         <h1
           id="walk"
           ref={title}
@@ -184,6 +206,12 @@ function App() {
         <p role="status" className="border-l-4 border-foreground pl-3">
           The shared stops no longer all fit, so this walk has different ones. Check with whoever
           sent it before you meet.
+        </p>
+      )}
+      {tour.hoursUnknown && (
+        <p role="status" className="border-l-4 border-foreground pl-3">
+          We couldn't look up opening times, so this walk only has places that never close. Refresh
+          to try again.
         </p>
       )}
       {passed && !empty && (
@@ -254,7 +282,7 @@ function App() {
 
           <div className="px-5 py-8 sm:px-10 lg:py-12">
             {!plan || !tour || !walkReady ? (
-              <p role="status" className="text-lg">Checking the forecast…</p>
+              <p role="status" className="text-lg">Planning your walk…</p>
             ) : (
               <div className="max-w-xl space-y-6">
                 {intro}
@@ -314,7 +342,7 @@ function App() {
                       <NothingFits />
                     </p>
                   ) : (
-                    // Until the new forecast arrives, this is still the walk for the old date
+                    // Until the new walk is ready, this is still the old one
                     <Button
                       size="lg"
                       className="max-lg:w-full"
@@ -331,14 +359,14 @@ function App() {
                 {!empty && <PhotoGrid tour={tour} className="max-lg:order-first max-lg:-mx-5 sm:max-lg:-mx-10" />}
               </>
             ) : (
-              <p role="status" className="min-h-[34rem] pt-6 text-lg">Checking the forecast…</p>
+              <p role="status" className="min-h-[34rem] pt-6 text-lg">Planning your walk…</p>
             )}
           </div>
 
           <WalkOptions
             options={options}
             onChange={changeOptions}
-            theme={plan?.theme.id}
+            theme={chosen ?? plan?.theme.id}
             onThemeChange={(theme) => {
               setChosen(theme);
               changeOptions(options);

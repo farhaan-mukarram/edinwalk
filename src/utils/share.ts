@@ -2,7 +2,8 @@ import { z } from "zod";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import type { Theme, Tour, TourPreferences } from "../types";
 import { defaultStart, hasPassed, today, tomorrowStart } from "./pickTheme";
-import { buildTour } from "./tourGenerator";
+import { daylight } from "./daylight";
+import { toMinutes } from "./time";
 
 const placeId = z.enum(EDINBURGH_LOCATIONS.map((l) => l.id));
 
@@ -41,17 +42,16 @@ export const addressQuery = (p: TourPreferences, tour: Tour) =>
 /** True if this was meant to be a walk, so an unreadable one can be reported. Other sites add queries of their own. */
 export const isWalkLink = (query: string) => new URLSearchParams(query).has("theme");
 
-/** Null if the link isn't a valid walk. A walk whose date has passed moves to today, or tomorrow if nothing on it fits today. */
+/** Null if the link isn't a valid walk. A walk whose date has passed moves to today, or tomorrow if it's too late for its sunset. */
 export const fromQuery = (query: string, now = new Date()): TourPreferences | null => {
   const link = linkSchema.safeParse(Object.fromEntries(new URLSearchParams(query)));
   if (!link.success) return null;
   const { theme, date, time, hours, start, include, stops } = link.data;
   const walk = { theme, date, startTime: time, durationHours: hours, startPoint: start, mustInclude: include, stops };
   if (date >= today(now)) return walk;
-  const moved = { ...walk, ...defaultStart(now) };
-  return buildTour(moved, { available: false, summary: "" }).itinerary.length
-    ? moved
-    : { ...walk, ...tomorrowStart(now) };
+  const next = defaultStart(now);
+  const tooLate = theme === "sunset" && toMinutes(next.startTime) > daylight(next.date).sunset - 60;
+  return { ...walk, ...(tooLate ? tomorrowStart(now) : next) };
 };
 
 /** What the browser keeps for each step of the Back button */

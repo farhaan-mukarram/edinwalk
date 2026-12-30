@@ -6,17 +6,6 @@ export interface ThemeDetail {
   description: string;
 }
 
-/** Dates are MM-DD and may wrap over New Year. Days are 0 (Sunday) to 6. */
-export interface OpeningHours {
-  open: string;
-  close: string;
-  /** Set when they stop letting people in well before closing */
-  lastEntry?: string;
-  days?: number[];
-  from?: string;
-  to?: string;
-}
-
 export interface Location {
   id: string;
   name: string;
@@ -29,12 +18,8 @@ export interface Location {
   visitMin: number;
   /** English Wikipedia page views, December 2025 to November 2026 */
   views: number;
-  /** The first entry that matches the date applies. Left out for open-air places. */
-  hours?: OpeningHours[];
-  /** The hours above already cover Christmas and New Year */
-  festiveHoursKnown?: boolean;
-  /** Yearly closures as [first, last] MM-DD */
-  closed?: [string, string][];
+  /** Where OpenStreetMap keeps its opening hours. Left out for open-air places that never close. */
+  osm?: string;
   /** Out in Holyrood Park: a walk can't begin here, and it needs daylight, including to get back */
   holyroodPark?: boolean;
   /** Not a sensible stop after dark, even if it stays open */
@@ -92,6 +77,10 @@ export interface Tour {
   replanned: boolean;
   /** The place the visitor asked for, if it couldn't be included */
   leftOut?: Location;
+  /** True if that's because we don't know when it opens */
+  leftOutUnknown: boolean;
+  /** True if no opening hours could be looked up, so the walk only has places that never close */
+  hoursUnknown: boolean;
   start: string;
   end: string;
   totalDistanceKm: number;

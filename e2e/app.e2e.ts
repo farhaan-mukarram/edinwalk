@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { TAGS } from "../src/test/openingHours.ts";
 
 const cors = { "access-control-allow-origin": "*" };
 const PHONE = { width: 390, height: 844 };
@@ -53,6 +54,17 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime("2027-01-13T10:00:00Z"); // a Wednesday
   // Nothing may reach a real service. Later routes win, so tests can answer for one.
   await page.route((url) => url.hostname !== "localhost", (route) => route.abort());
+  await page.route("https://overpass-api.de/**", (route) =>
+    route.fulfill({
+      headers: cors,
+      json: {
+        elements: Object.entries(TAGS).map(([osm, opening_hours]) => {
+          const [type, id] = osm.split("/");
+          return { type, id: Number(id), tags: { opening_hours } };
+        }),
+      },
+    }),
+  );
   await page.route("https://api.open-meteo.com/**", async (route) => {
     await new Promise((done) => setTimeout(done, 300)); // slow enough to see the old forecast in use
     const day = (value: number) => Array(24).fill(value);
@@ -61,6 +73,23 @@ test.beforeEach(async ({ page }) => {
       json: { hourly: { weather_code: day(1), temperature_2m: day(15), precipitation_probability: day(0) } },
     });
   });
+});
+
+test("without opening hours, still gives a walk and says what's missing", async ({ page }) => {
+  await page.route("https://overpass-api.de/**", (route) => route.abort());
+  await page.goto("?theme=dark-history&date=2027-01-20&time=10:00&hours=3&include=surgeons-hall");
+  await expect(page.getByText("We couldn't look up opening times")).toBeVisible();
+  await expect(page.getByText("We couldn't find opening times for Surgeons' Hall Museums")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share this walk" })).toBeVisible();
+});
+
+test("keeps only the newest walk when choices change quickly", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "See the full walk" })).toBeEnabled();
+  for (const hours of ["6", "4", "6", "1"]) await page.getByLabel("Time you have").selectOption(hours);
+  await expect(page.getByRole("button", { name: "See the full walk" })).toBeEnabled();
+  await page.getByRole("button", { name: "See the full walk" }).click();
+  await expect(page).toHaveURL(/hours=1/);
 });
 
 test("opens on a finished walk, and asks for AI tips only once it's opened", async ({ page }) => {

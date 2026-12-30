@@ -23,7 +23,7 @@ export const THEMES: ThemeDetail[] = [
   },
 ];
 
-// Opening hours published by each place or the council. Checked December 2026.
+// Opening hours are looked up from OpenStreetMap: see openingHours.ts.
 // Coordinates © OpenStreetMap contributors. Descriptions checked against Wikipedia, December 2026.
 export const EDINBURGH_LOCATIONS: Location[] = [
   {
@@ -35,10 +35,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town', 'sunset'],
     visitMin: 90,
     views: 238295,
-    hours: [
-      { open: '09:30', close: '18:00', from: '04-01', to: '09-30' },
-      { open: '09:30', close: '17:00' },
-    ],
+    osm: 'way/4301292',
     website: 'https://www.edinburghcastle.scot/',
   },
   {
@@ -95,16 +92,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['nature', 'old-and-new-town', 'sunset'],
     visitMin: 20,
     views: 12478,
-    // Closing is when the council starts shutting the gates, an hour before the published time
-    hours: [
-      { open: '07:00', close: '17:00', from: '10-26', to: '03-29' },
-      { open: '07:00', close: '18:00', from: '03-30', to: '04-26' },
-      { open: '07:00', close: '19:00', from: '04-27', to: '05-31' },
-      { open: '07:00', close: '21:00', from: '06-01', to: '08-30' },
-      { open: '07:00', close: '19:00', from: '08-31', to: '09-27' },
-      { open: '07:00', close: '18:00', from: '09-28', to: '10-25' },
-    ],
-    festiveHoursKnown: true,
+    osm: 'relation/963806',
     website: 'https://www.edinburghoutdoors.org.uk/directory-record/112/princes-street-gardens',
   },
   {
@@ -116,11 +104,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['nature'],
     visitMin: 75,
     views: 12954,
-    hours: [
-      { open: '10:00', close: '15:30', from: '11-01', to: '12-31' },
-      { open: '10:00', close: '16:00', from: '01-01', to: '01-31' },
-      { open: '10:00', close: '17:00' },
-    ],
+    osm: 'way/5209575',
     website: 'https://www.rbge.org.uk/',
   },
   {
@@ -153,8 +137,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['dark-history'],
     visitMin: 75,
     views: 8700,
-    hours: [{ open: '10:00', close: '17:00' }],
-    closed: [['12-24', '01-04']],
+    osm: 'node/3072411821',
     indoor: true,
     website: 'https://museum.rcsed.ac.uk/',
   },
@@ -167,7 +150,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['dark-history'],
     visitMin: 75,
     views: 35848,
-    hours: [{ open: '10:00', close: '17:00' }],
+    osm: 'way/1593033376',
     indoor: true,
     website: 'https://www.nms.ac.uk/national-museum-of-scotland',
   },
@@ -180,8 +163,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['dark-history'],
     visitMin: 60,
     views: 57660,
-    // Hours change monthly: these are the shortest published, first tour to the end of the last
-    hours: [{ open: '10:00', close: '18:00' }],
+    osm: 'node/6585283285',
     indoor: true,
     website: 'https://www.realmarykingsclose.com/plan-your-visit/opening-times/',
   },
@@ -195,7 +177,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     visitMin: 15,
     daylightOnly: true,
     views: 8410,
-    hours: [{ open: '09:00', close: '17:00' }],
+    osm: 'relation/2344206',
     website: 'https://www.edinburgh.gov.uk/directory-record/1098661/old-calton-burial-ground',
   },
   {
@@ -207,12 +189,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 30,
     views: 78524,
-    hours: [
-      { open: '13:00', close: '17:00', days: [0] },
-      { open: '09:00', close: '17:00', days: [6] },
-      { open: '10:00', close: '17:30', days: [4] },
-      { open: '10:00', close: '18:00' },
-    ],
+    osm: 'way/42407060',
     indoor: true,
     website: 'https://www.stgilescathedral.org.uk/',
   },
@@ -225,7 +202,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 30,
     views: 7477,
-    hours: [{ open: '10:00', close: '17:00' }],
+    osm: 'node/4618730690',
     indoor: true,
     website: 'https://www.edinburghmuseums.org.uk/venue/writers-museum',
   },
@@ -259,12 +236,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 60,
     views: 24638,
-    hours: [
-      { open: '12:00', close: '17:00', from: '01-01', to: '01-01' },
-      { open: '10:00', close: '17:00' },
-    ],
-    closed: [['12-25', '12-26']],
-    festiveHoursKnown: true,
+    osm: 'way/5182746',
     indoor: true,
     website: 'https://www.nationalgalleries.org/visit/scottish-national-gallery',
   },
@@ -298,13 +270,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 75,
     views: 144766,
-    hours: [
-      { open: '09:30', close: '18:00', lastEntry: '16:30', from: '05-27', to: '09-06' },
-      { open: '09:30', close: '16:30', lastEntry: '15:15', days: [0, 1, 4, 5, 6], from: '11-01', to: '03-31' },
-      { open: '09:30', close: '18:00', lastEntry: '16:30', days: [0, 1, 4, 5, 6], from: '04-01', to: '10-31' },
-    ],
-    // shortcut: 2027's royal closures, update from the Royal Collection Trust's list for 2028
-    closed: [['12-23', '12-26'], ['05-18', '05-26'], ['06-24', '07-04']],
+    osm: 'relation/16769442',
     indoor: true,
     website: 'https://www.rct.uk/visit/palace-of-holyroodhouse',
   },
@@ -350,7 +316,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 60,
     views: 11600,
-    hours: [{ open: '10:00', close: '17:00' }],
+    osm: 'way/73090302',
     indoor: true,
     website: 'https://www.nationalgalleries.org/visit/scottish-national-portrait-gallery',
   },
@@ -363,10 +329,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 45,
     views: 39239,
-    // Open later on Tuesday to Thursday when parliament sits
-    hours: [{ open: '10:00', close: '17:00', lastEntry: '16:30', days: [1, 2, 3, 4, 5, 6] }],
-    // shortcut: the 2026 Christmas recess, update for 2027
-    closed: [['12-19', '01-04']],
+    osm: 'relation/4599',
     indoor: true,
     website: 'https://www.parliament.scot/visit/plan-your-visit',
   },
@@ -379,8 +342,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 105,
     views: 6534,
-    // Hours change through the year: these are the shortest published
-    hours: [{ open: '10:00', close: '19:30' }],
+    osm: 'node/268408103',
     indoor: true,
     website: 'https://www.camera-obscura.co.uk/opening-hours',
   },
@@ -393,8 +355,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     themes: ['old-and-new-town'],
     visitMin: 45,
     views: 3532,
-    // The council lists Monday to Saturday and the museum Wednesday to Sunday: these are the days both do
-    hours: [{ open: '10:00', close: '17:00', days: [3, 4, 5, 6] }],
+    osm: 'way/259067386',
     indoor: true,
     website: 'https://www.edinburgh.gov.uk/directory-record/1086067/museum-of-edinburgh',
   },

@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.ts", // Vitest would also pick up .spec or .test files
   fullyParallel: true,
-  timeout: 15_000,
+  timeout: 30_000,
+  expect: { timeout: 10_000 }, // planning takes a few seconds on a slow computer
   use: { baseURL, channel: "chrome" }, // already installed on GitHub's machines
   webServer: {
     // The development server, as production builds have no AI to test

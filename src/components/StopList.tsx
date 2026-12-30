@@ -114,7 +114,8 @@ export const NothingFits = () => (
 export const LeftOut: React.FC<{ tour: Tour }> = ({ tour }) =>
   tour.leftOut && (
     <p className="border-l-4 border-foreground pl-3">
-      We couldn't fit in {tour.leftOut.name}: it's closed or there isn't enough time. Try a longer
-      walk, or another start time or date.
+      {tour.leftOutUnknown
+        ? `We couldn't find opening times for ${tour.leftOut.name}, so it isn't on this walk.`
+        : `We couldn't fit in ${tour.leftOut.name}: it's closed or there isn't enough time. Try a longer walk, or another start time or date.`}
     </p>
   );

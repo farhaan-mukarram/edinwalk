@@ -7,10 +7,11 @@ const plan = (o: object) =>
   buildTour(
     { theme: "nature", date: "2027-06-21", startTime: "10:00", durationHours: 6, ...o },
     { available: false, summary: "" },
+    {},
   );
 
-test("the profile runs from start to end, and Arthur's Seat is its highest stop", () => {
-  const tour = plan({});
+test("the profile runs from start to end, and Arthur's Seat is its highest stop", async () => {
+  const tour = await plan({});
   const { line, stops, climb } = walkProfile(tour);
   expect([line[0].time, line.at(-1)!.time]).toEqual([toMinutes(tour.start), toMinutes(tour.end)]);
   line.slice(1).forEach((p, i) => expect(p.time).toBeGreaterThanOrEqual(line[i].time));
@@ -20,8 +21,8 @@ test("the profile runs from start to end, and Arthur's Seat is its highest stop"
   expect(climb).toBeGreaterThanOrEqual(highest.height - line[0].height);
 });
 
-test("the profile includes the way from the starting point and the way back", () => {
-  const { line } = walkProfile(plan({ startPoint: "holyroodhouse", stops: ["arthurs-seat"] }));
+test("the profile includes the way from the starting point and the way back", async () => {
+  const { line } = walkProfile(await plan({ startPoint: "holyroodhouse", stops: ["arthurs-seat"] }));
   expect(line[0].height).toBeLessThan(line[1].height - 100);
   expect(line.at(-1)!.height).toBeLessThan(line[1].height - 100);
 });

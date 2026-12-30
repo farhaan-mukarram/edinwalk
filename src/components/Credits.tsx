@@ -22,7 +22,7 @@ export const Credits = () => {
         </div>
         <p>
           Forecasts from <a className="underline" href="https://open-meteo.com/">Open-Meteo</a>. Map,
-          places and walking routes © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Heights from Mapzen terrain tiles, through <a className="underline" href="https://www.opentopodata.org/">Open Topo Data</a>.
+          places, opening times and walking routes © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Heights from Mapzen terrain tiles, through <a className="underline" href="https://www.opentopodata.org/">Open Topo Data</a>.
         </p>
         <h3 className="mt-5 text-lg font-bold">Photos, all cropped</h3>
         <ul className="mt-2 space-y-2">
