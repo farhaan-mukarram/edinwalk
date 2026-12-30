@@ -1,9 +1,10 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "@fontsource-variable/overpass";
 
 @custom-variant dark (&:is(.dark *));
+/* From shadcn/tailwind.css, for the toggle group */
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
 
 /* Arthur's Seat in haar: fog, wet slate, moss and gorse */
 :root {
@@ -93,6 +94,18 @@
   font-size: 1rem;
   font-weight: 800;
   line-height: 1;
+}
+
+.leaflet-marker-icon.map-pin-start {
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+.map-pin-selected,
+.leaflet-marker-icon.map-pin-selected {
+  background: var(--foreground);
+  color: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary);
 }
 
 @keyframes draw-route {

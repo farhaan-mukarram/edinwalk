@@ -16,6 +16,8 @@ interface WalkOptionsProps {
   onThemeChange: (theme: Theme) => void;
 }
 
+const nextYear = () => today().replace(/^\d+/, (year) => String(Number(year) + 1));
+
 const DateField: React.FC<{ value: string; onChange: (date: string) => void }> = ({ value, onChange }) => {
   // A half-typed date can look like a past one, so keep what's typed until the visitor leaves the field
   const [typed, setTyped] = React.useState<string | null>(null);
@@ -25,12 +27,13 @@ const DateField: React.FC<{ value: string; onChange: (date: string) => void }> =
       type="date"
       required
       min={today()}
+      max={nextYear()}
       value={typed ?? value}
       onBlur={() => setTyped(null)}
       onChange={(e) => {
         const date = e.target.value;
         setTyped(date);
-        if (date >= today()) onChange(date);
+        if (date >= today() && date <= nextYear()) onChange(date); // typing ignores min and max
       }}
       className="h-11 w-full rounded-lg border border-input bg-card px-3 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
     />

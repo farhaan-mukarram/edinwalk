@@ -20,7 +20,8 @@ const metresBetween = (a: string, b: string) => {
   return walks[`${a}|${b}`] ?? walks[`${b}|${a}`];
 };
 
-const climbBetween = (a: string, b: string) => {
+/** Metres of climb on the way from a to b */
+export const climbBetween = (a: string, b: string) => {
   const all = climbs as unknown as Record<string, [up: number, down: number]>;
   return all[`${a}|${b}`]?.[0] ?? all[`${b}|${a}`][1];
 };
@@ -33,7 +34,7 @@ const BEFORE_SUNSET = 20;
 const AFTER_SUNSET = 10;
 
 /** The part of the day a walk can use. A sunset walk is planned back from sunset. */
-const walkWindow = ({ theme, date, startTime, durationHours }: TourPreferences) => {
+export const walkWindow = ({ theme, date, startTime, durationHours }: Omit<TourPreferences, "theme"> & { theme?: Theme }) => {
   const start = toMinutes(startTime);
   const length = durationHours * 60;
   if (theme !== "sunset") return { start, end: start + length };
@@ -152,7 +153,7 @@ export const buildTour = (preferences: TourPreferences, weather: Weather): Tour 
       waitMin: v.arrive - v.walkMin - (route[i - 1]?.leave ?? start),
     })),
     origin: startPoint !== route[0]?.id ? origin : undefined,
-    walkBack: last && backTo && { to: backTo.name, min: walkBackMin(last) },
+    walkBack: last && backTo && { id: backTo.id, to: backTo.name, min: walkBackMin(last) },
     leftOut: mustInclude && !route.some((v) => v.id === mustInclude) ? place(mustInclude) : undefined,
     replanned: stops !== undefined && stops.join() !== route.map((v) => v.id).join(),
     start: toTime(start),

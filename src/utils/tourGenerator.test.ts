@@ -3,10 +3,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TourPreferences } from "../types";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
 import { PHOTOS } from "../data/photos";
-import { estimateCrowds, getWeather } from "./conditions";
-import { defaultStart, explainPick, notPast, pickTheme } from "./pickTheme";
-import { addressQuery, fromQuery, shareQuery, toQuery } from "./share";
-import { addTips, buildTour, recommendTour } from "./tourGenerator";
+import { estimateCrowds, getForecast, weatherDuring } from "./conditions";
+import { defaultStart, explainPick, hasPassed, notPast, pickTheme } from "./pickTheme";
+import { addressQuery, fromQuery, isWalkLink, shareQuery, toQuery } from "./share";
+import { addTips, buildTour, recommendTour, walkWindow } from "./tourGenerator";
 
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
@@ -25,15 +25,14 @@ const prefs: TourPreferences = {
 const now = new Date("2026-12-29T12:00:00Z");
 
 const generateTour = async (p: TourPreferences) =>
-  addTips(buildTour(p, await getWeather(p.date)), p);
+  addTips(buildTour(p, weatherDuring(await getForecast(p.date), walkWindow(p))), p);
 
 const forecast = () =>
   Response.json({
-    daily: {
-      weather_code: [61],
-      temperature_2m_min: [3.2],
-      temperature_2m_max: [8.7],
-      precipitation_probability_max: [70],
+    hourly: {
+      weather_code: Array(24).fill(61),
+      temperature_2m: Array.from({ length: 24 }, (_, hour) => hour - 7.8),
+      precipitation_probability: Array(24).fill(70),
     },
   });
 
@@ -54,7 +53,7 @@ beforeEach(() => {
 
 test("returns the forecast and tips, ignoring places the AI invents", async () => {
   const tour = await generateTour(prefs);
-  expect(tour.weather.summary).toBe("Rain, 3 to 9°C, 70% chance of rain or snow");
+  expect(tour.weather.summary).toBe("Rain, 3 to 5°C, 70% chance of rain or snow");
   expect(tour.weather).toMatchObject({ wet: true });
   expect(tour.itinerary[0].weatherAdvice).toBe("Bring a coat.");
   expect(tour.itinerary.map((i) => i.location.id)).not.toContain("invented-place");
@@ -111,6 +110,20 @@ test.each(THEMES)("$label has enough places and a walk that stays on theme", ({ 
   expect(tour.itinerary.every((i) => i.location.themes.includes(id))).toBe(true);
 });
 
+test("only the weather during the walk counts", () => {
+  const hours = (value: number | null) => Array<number | null>(24).fill(value);
+  // Each value covers the hour before it, so this is rain from 13:00 to 14:00
+  const rain = { weather_code: hours(1).fill(61, 14, 15), temperature_2m: hours(5), precipitation_probability: hours(10) };
+  const wet = (start: number, end: number) => weatherDuring(rain, { start: start * 60, end: end * 60 }).wet;
+  expect([wet(11, 13), wet(12, 13.5), wet(13, 14), wet(13.75, 15), wet(14, 16)]).toEqual([false, true, true, true, false]);
+  expect(weatherDuring(rain, { start: 1425, end: 1665 }).summary).toBe("Mostly clear, 5°C, 10% chance of rain or snow"); // runs past midnight
+  const stops = { ...rain, weather_code: hours(null).fill(1, 0, 13) }; // nothing after 12:00
+  expect(weatherDuring(stops, { start: 600, end: 720 }).available).toBe(true);
+  expect(weatherDuring(stops, { start: 660, end: 780 })).toEqual({ available: false, summary: "No forecast yet" });
+  const noChance = weatherDuring({ ...rain, precipitation_probability: hours(null) }, { start: 600, end: 720 });
+  expect(noChance).toEqual({ available: true, summary: "Mostly clear, 5°C", wet: false });
+});
+
 const dry = { available: true, summary: "", wet: false };
 test.each([
   ["dry with daylight", dry, "10:00", 2, "nature"],
@@ -148,7 +161,7 @@ test("any place can be asked for, and our pick suits it", () => {
       expect(tour.itinerary.map((i) => i.location.id)).toContain(id);
       expect(tour.leftOut).toBeUndefined();
       expect(themes).toContain(tour.theme);
-      expect(reason).toMatch(new RegExp(`includes ${name}|forecast`));
+      expect(reason).toMatch(new RegExp(`includes ${name}|forecast|likely`));
     }
 });
 
@@ -196,6 +209,13 @@ test("changing the date to today never leaves a start time that has passed", () 
   expect(notPast("2026-12-29", "19:00", now)).toBe("19:00");
   expect(notPast("2026-12-30", "10:00", now)).toBe("10:00");
   expect(notPast("2026-12-29", "10:00", new Date("2026-12-29T23:50:00Z"))).toBe("23:30");
+});
+
+test("a walk left open overnight has passed, even if it's now earlier in the day", () => {
+  const morning = new Date("2026-12-30T09:00:00Z");
+  expect(hasPassed("2026-12-29", "14:00", morning)).toBe(true);
+  expect(hasPassed("2026-12-30", "14:00", morning)).toBe(false);
+  expect(hasPassed("2026-12-31", "08:00", morning)).toBe(false);
 });
 
 test("a guided tour takes the same time at any pace", () => {
@@ -321,4 +341,11 @@ test("a changed walk is shared as shown, but its own address remembers the chang
   const friend = buildTour(fromQuery(shareQuery(walk, tour), now)!, { ...dry, wet: true });
   expect(friend.itinerary).toEqual(tour.itinerary);
   expect(friend.replanned).toBe(false);
+});
+
+test("a broken walk link is told apart from an address with no walk in it", () => {
+  const cutShort = toQuery({ ...prefs, stops: ["dean-village"] }).slice(0, -3);
+  expect(fromQuery(cutShort)).toBeNull();
+  expect(isWalkLink(cutShort)).toBe(true);
+  for (const other of ["", "?utm_source=news", "?fbclid=abc"]) expect(isWalkLink(other)).toBe(false);
 });

@@ -40,6 +40,9 @@ export const shareQuery = (p: TourPreferences, tour: Tour) =>
 export const addressQuery = (p: TourPreferences, tour: Tour) =>
   tour.replanned ? toQuery(p) : shareQuery(p, tour);
 
+/** True if this was meant to be a walk, so an unreadable one can be reported. Other sites add queries of their own. */
+export const isWalkLink = (query: string) => new URLSearchParams(query).has("theme");
+
 /** Null if the link isn't a valid walk. A walk whose date has passed moves to today, or tomorrow if nothing on it fits today. */
 export const fromQuery = (query: string, now = new Date()): TourPreferences | null => {
   const link = linkSchema.safeParse(Object.fromEntries(new URLSearchParams(query)));

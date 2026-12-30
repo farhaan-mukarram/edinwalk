@@ -12,7 +12,7 @@ export const About: React.FC = () => (
       <ul className="max-w-prose list-disc space-y-2 pl-5">
         <li>If it's dry with enough daylight, you get Nature &amp; Views.</li>
         <li>If it's dry and you'll be out at sunset, you get Sunset Views.</li>
-        <li>If wet weather is forecast, you get Dark History, which has places to go indoors.</li>
+        <li>If wet weather is forecast during your walk, you get Dark History, which has places to go indoors.</li>
         <li>If it's dry but too dark for either, or there's no forecast, you get Old Town &amp; New Town.</li>
         <li>If none of that walk's stops fit your time and starting point, you get another walk that does.</li>
       </ul>

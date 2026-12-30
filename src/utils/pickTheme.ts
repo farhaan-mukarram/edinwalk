@@ -9,7 +9,7 @@ const nextHalfHour = (now: Date) =>
   toTime(Math.min(23.5 * 60, Math.ceil(toMinutes(edinburghClock(now)) / 30) * 30));
 
 export const hasPassed = (date: string, startTime: string, now = new Date()) =>
-  date === today(now) && startTime < edinburghClock(now);
+  date < today(now) || (date === today(now) && startTime < edinburghClock(now));
 
 /** The chosen start time, or the next half hour if that has already passed. */
 export const notPast = (date: string, startTime: string, now = new Date()) =>
@@ -42,6 +42,7 @@ export const pickTheme = (
   return start <= sunset - 60 && end >= sunset + 10 ? "sunset" : "old-and-new-town";
 };
 
+// "Not likely" rather than "no rain", because a day only counts as wet from a 50% chance
 /** Why we picked this walk. Reads the planned stops, so it never promises something they don't have. */
 export const explainPick = ({ theme, date, weather, itinerary, origin }: Tour) => {
   const places = [...(origin ? [origin] : []), ...itinerary.map((i) => i.location)];
@@ -56,11 +57,11 @@ export const explainPick = ({ theme, date, weather, itinerary, origin }: Tour) =
       : "Wet weather is forecast and these stops are all outdoors, so dress for rain.";
   if (theme === "nature")
     return itinerary.some((i) => i.location.holyroodPark)
-      ? "No rain is forecast and there's enough daylight for Holyrood Park."
-      : "No rain is forecast, so it's a good time to be outdoors.";
+      ? "Rain isn't likely and there's enough daylight for Holyrood Park."
+      : "Rain isn't likely, so it's a good time to be outdoors.";
   const { sunrise, sunset } = daylight(date);
   if (theme === "sunset")
-    return `No rain is forecast and the sun sets at ${toTime(sunset)}, so this walk gets you to a viewpoint in time.`;
+    return `Rain isn't likely and the sun sets at ${toTime(sunset)}, so this walk gets you to a viewpoint in time.`;
   if (places.some((l) => l.holyroodPark))
     return `The sun sets at ${toTime(sunset)}, and this walk is out of Holyrood Park before then.`;
   return `Daylight is from ${toTime(sunrise)} to ${toTime(sunset)}, so this walk stays out of Holyrood Park.`;

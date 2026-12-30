@@ -1,16 +1,39 @@
 import React from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
-import type { Tour } from '../types';
+import type { Selection, Tour } from '../types';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-const createPin = (number: number) =>
+const createPin = (number: number, selected: boolean) =>
   new L.DivIcon({
     html: String(number),
-    className: 'map-pin',
+    className: selected ? 'map-pin map-pin-selected' : 'map-pin',
     iconSize: [34, 34],
     popupAnchor: [0, -14],
   });
+
+const createStartPin = (alsoAStop: boolean) =>
+  new L.DivIcon({
+    html: 'Start',
+    className: 'map-pin map-pin-start',
+    iconSize: [58, 28],
+    // Sits above the numbered pin if the walk comes back here later
+    iconAnchor: [29, alsoAStop ? 44 : 14],
+    popupAnchor: [0, alsoAStop ? -41 : -11],
+  });
+
+// Leaflet opens popups on Enter but not on Space, which would scroll the page instead
+const onKeyPress = (e: L.LeafletKeyboardEvent, choose?: () => void) => {
+  const { key } = e.originalEvent;
+  if (key === ' ') {
+    e.originalEvent.preventDefault();
+    e.target.openPopup();
+  }
+  if (key === ' ' || key === 'Enter') choose?.();
+};
+
+// Room for the pin below its popup, so the map never moves to show a name without its place
+const POPUP_ROOM: Point = [20, 60];
 
 type Point = [number, number];
 
@@ -19,7 +42,7 @@ const MapBounds: React.FC<{ points: Point[] }> = ({ points }) => {
   const map = useMap();
   React.useEffect(() => {
     if (points.length > 0) {
-      map.fitBounds(L.latLngBounds(points), { padding: [50, 50], animate: false });
+      map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 16, animate: false });
     }
   }, [points, map]);
   return null;
@@ -30,13 +53,30 @@ type Paths = Record<string, Point[]>;
 interface TourMapProps {
   stops: Tour['itinerary'];
   origin?: Tour['origin'];
+  selected: Selection | null;
+  /** Left out when there are no cards to go to */
+  onSelect?: (id: string) => void;
 }
 
-export const TourMap: React.FC<TourMapProps> = ({ stops, origin }) => {
+export const TourMap: React.FC<TourMapProps> = ({ stops, origin, selected, onSelect }) => {
+  const markers = React.useRef<Record<string, L.Marker | null>>({});
   const [paths, setPaths] = React.useState<Paths | null>(null);
+  const [pathsFailed, setPathsFailed] = React.useState(false);
   React.useEffect(() => {
-    import('../data/paths.json').then((module) => setPaths(module.default as unknown as Paths));
+    import('../data/paths.json').then(
+      (module) => setPaths(module.default as unknown as Paths),
+      () => setPathsFailed(true),
+    );
   }, []);
+
+  React.useEffect(() => {
+    const marker = selected?.from === 'list' && markers.current[selected.id];
+    if (!marker) return;
+    // Closing it first makes the map move back if the visitor has dragged it away
+    marker.closePopup().openPopup();
+    // On a phone the map is above the cards
+    marker.getElement()?.closest('.leaflet-container')?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
 
   const places = [...(origin ? [origin] : []), ...stops.map((stop) => stop.location)];
   // Tips replace the stop objects but not the places, so key on the ids to keep the visitor's zoom
@@ -58,23 +98,51 @@ export const TourMap: React.FC<TourMapProps> = ({ stops, origin }) => {
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      {pathsFailed && (
+        <p role="status" className="absolute top-3 right-3 left-14 z-1000 rounded-md bg-card px-3 py-2 text-sm">
+          Couldn't load the route line. Refresh to try again.
+        </p>
+      )}
       {paths && (
         <Polyline
           key={routeKey}
           positions={line}
-          pathOptions={{ color: '#25343d', weight: 4, className: 'route-line' }}
+          className="route-line" // react-leaflet applies pathOptions too late for a class
+          pathOptions={{ color: '#25343d', weight: 4 }}
         />
+      )}
+      {origin && (
+        <Marker
+          key={origin.id} // Leaflet only sets the title when it makes the marker
+          position={[origin.lat, origin.lng]}
+          icon={createStartPin(stops.some((stop) => stop.location.id === origin.id))}
+          eventHandlers={{ keypress: onKeyPress }}
+          title={`Start: ${origin.name}`}
+        >
+          <Popup autoPanPadding={POPUP_ROOM}>
+            <strong className="block text-base">Start: {origin.name}</strong>
+          </Popup>
+        </Marker>
       )}
       {stops.map(({ location }, index) => (
         <Marker
           key={location.id}
           position={[location.lat, location.lng]}
-          icon={createPin(index + 1)}
+          ref={(marker) => {
+            markers.current[location.id] = marker;
+          }}
+          icon={createPin(index + 1, location.id === selected?.id)}
+          zIndexOffset={location.id === selected?.id ? 1000 : 0}
+          eventHandlers={{
+            click: () => onSelect?.(location.id),
+            keypress: (e) => onKeyPress(e, () => onSelect?.(location.id)),
+          }}
           title={location.name}
         >
-          <Popup>
+          <Popup autoPanPadding={POPUP_ROOM}>
             <strong className="block text-base">{location.name}</strong>
-            {location.description}
+            {/* The card says the rest, and a big popup hides other pins */}
+            {!onSelect && location.description}
           </Popup>
         </Marker>
       ))}

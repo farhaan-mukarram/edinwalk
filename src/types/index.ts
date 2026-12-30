@@ -79,12 +79,18 @@ export interface ItineraryItem {
   crowdAdvice?: string;
 }
 
+/** The stop the visitor picked, and where, so the other side can show it. A new object each time, so picking it again works. */
+export interface Selection {
+  id: string;
+  from: "map" | "list";
+}
+
 export interface Tour {
   itinerary: ItineraryItem[];
   /** Set when the walk sets off from somewhere that isn't its first stop */
   origin?: Location;
   /** Set when the last stop is in Holyrood Park. Included in the end time and distance. */
-  walkBack?: { to: string; min: number };
+  walkBack?: { id: string; to: string; min: number };
   /** True if a shared link's stops no longer fit, so these are different ones */
   replanned: boolean;
   /** The place the visitor asked for, if it couldn't be included */

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Weather } from "../types";
 
-const NO_FORECAST: Weather = { available: false, summary: "No forecast yet" };
+const NO_FORECAST = "No forecast yet";
 
 // WMO weather codes: https://open-meteo.com/en/docs
 const describeCode = (code: number) => {
@@ -17,22 +17,25 @@ const describeCode = (code: number) => {
   return "Thunderstorms";
 };
 
-const day = z.array(z.number().nullable()).length(1);
+const values = z.array(z.number().nullable());
 const forecastSchema = z.object({
-  daily: z.object({
-    weather_code: day,
-    temperature_2m_min: day,
-    temperature_2m_max: day,
-    precipitation_probability_max: day,
+  hourly: z.object({
+    weather_code: values,
+    temperature_2m: values,
+    precipitation_probability: values,
   }),
 });
 
-export const getWeather = async (date: string): Promise<Weather> => {
+/** A day's forecast: one value for each hour, starting at midnight in Edinburgh. */
+type Forecast = z.infer<typeof forecastSchema>["hourly"];
+
+/** Returns the reason instead if there's no forecast. */
+export const getForecast = async (date: string): Promise<Forecast | string> => {
   const params = new URLSearchParams({
     latitude: "55.9533",
     longitude: "-3.1883",
     timezone: "Europe/London",
-    daily: Object.keys(forecastSchema.shape.daily.shape).join(","),
+    hourly: Object.keys(forecastSchema.shape.hourly.shape).join(","),
     start_date: date,
     end_date: date,
   });
@@ -44,24 +47,35 @@ export const getWeather = async (date: string): Promise<Weather> => {
     // The date is already validated, so a 400 means it is beyond the forecast range.
     if (res.status === 400) return NO_FORECAST;
     if (!res.ok) throw new Error(`Open-Meteo returned ${res.status}`);
-
-    const { daily } = forecastSchema.parse(await res.json());
-    const code = daily.weather_code[0];
-    const min = daily.temperature_2m_min[0];
-    const max = daily.temperature_2m_max[0];
-    const wet = daily.precipitation_probability_max[0];
-    if (code === null || min === null || max === null) return NO_FORECAST;
-
-    const chance = wet === null ? "" : `, ${wet}% chance of rain or snow`;
-    return {
-      available: true,
-      summary: `${describeCode(code)}, ${Math.round(min)} to ${Math.round(max)}°C${chance}`,
-      wet: code >= 51 || (wet ?? 0) >= 50, // 51 and up is drizzle, rain, snow or storms
-    };
+    return forecastSchema.parse(await res.json()).hourly;
   } catch (error) {
     console.error("Weather lookup failed:", error);
-    return { available: false, summary: "Forecast unavailable" };
+    return "Forecast unavailable";
   }
+};
+
+/** The weather between two times, in minutes since midnight. */
+export const weatherDuring = (forecast: Forecast | string, { start, end }: { start: number; end: number }): Weather => {
+  if (typeof forecast === "string") return { available: false, summary: forecast };
+  // Each value covers the hour before it, so a walk from 14:00 to 16:00 needs 15:00 and 16:00
+  const first = Math.min(23, Math.floor(start / 60) + 1);
+  const last = Math.min(23, Math.ceil(end / 60));
+  const known = (hours: (number | null)[]) => hours.slice(first, last + 1).filter((v) => v !== null);
+  const codes = known(forecast.weather_code);
+  const temperatures = known(forecast.temperature_2m);
+  // The last day of a forecast can stop partway through
+  if (Math.min(codes.length, temperatures.length) < last - first + 1) return { available: false, summary: NO_FORECAST };
+
+  const code = Math.max(...codes); // higher codes are worse weather
+  const min = Math.round(Math.min(...temperatures));
+  const max = Math.round(Math.max(...temperatures));
+  const chances = known(forecast.precipitation_probability);
+  const chance = chances.length ? `, ${Math.max(...chances)}% chance of rain or snow` : "";
+  return {
+    available: true,
+    summary: `${describeCode(code)}, ${min === max ? "" : `${min} to `}${max}°C${chance}`,
+    wet: code >= 51 || Math.max(...chances) >= 50, // 51 and up is drizzle, rain, snow or storms
+  };
 };
 
 // A rule of thumb from season and weekday, not live data. The UI labels it as an estimate.

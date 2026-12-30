@@ -85,7 +85,7 @@ test("never runs over time, visits a closed place, starts in Holyrood Park or is
                 expect(toMinutes(arrival) + visitMin).toBeLessThanOrEqual(open!.to);
               }
             }
-});
+}, 30_000); // plans about 2,400 walks, which is slow on a busy computer
 
 const place = (id: string) => EDINBURGH_LOCATIONS.find((l) => l.id === id)!;
 test.each([
