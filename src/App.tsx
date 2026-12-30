@@ -264,7 +264,7 @@ function App() {
         </main>
       ) : view === "walk" ? (
         <main className="grid flex-1 lg:grid-cols-[minmax(26rem,5fr)_7fr]">
-          <div className="h-[26svh] lg:sticky lg:top-16 lg:order-last lg:h-[calc(100svh-4rem)]">
+          <div className="h-[45svh] lg:sticky lg:top-16 lg:order-last lg:h-[calc(100svh-4rem)]">
             <TourMap
               stops={(walkReady && tour?.itinerary) || []}
               origin={walkReady ? tour?.origin : undefined}
@@ -389,7 +389,7 @@ function App() {
                   onChange={changeOptions}
                 />
                 <div className="overflow-hidden rounded-2xl border lg:sticky lg:top-20 lg:self-start">
-                  <div className="h-60 sm:h-88">
+                  <div className="h-[45svh] min-h-80 sm:h-88">
                     <TourMap
                       stops={tour.itinerary}
                       origin={tour.origin}

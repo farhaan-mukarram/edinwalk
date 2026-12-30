@@ -17,6 +17,10 @@ interface WalkOptionsProps {
   onThemeChange: (theme: Theme) => void;
 }
 
+// Without appearance-none, iPhones give date and time fields a width of their own, and they overflow
+const PICKER =
+  "h-11 w-full min-w-0 appearance-none rounded-lg border border-input bg-card px-3 [&::-webkit-date-and-time-value]:text-left";
+
 const DateField: React.FC<{
   value: string;
   onChange: (date: string) => void;
@@ -37,7 +41,7 @@ const DateField: React.FC<{
         setTyped(date);
         if (date >= today() && date <= nextYear()) onChange(date); // typing ignores min and max
       }}
-      className="h-11 w-full rounded-lg border border-input bg-card px-3"
+      className={PICKER}
     />
   );
 };
@@ -65,14 +69,18 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({
         <ToggleGroup
           aria-labelledby="theme-label"
           variant="outline"
-          className="flex-wrap"
+          className="flex-wrap max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:items-stretch"
           value={theme ? [theme] : []}
           onValueChange={([next]) => {
             if (next) onThemeChange(next as Theme);
           }}
         >
           {THEMES.map(({ id, label }) => (
-            <ToggleGroupItem key={id} value={id}>
+            <ToggleGroupItem
+              key={id}
+              value={id}
+              className="max-sm:h-auto max-sm:min-h-12 max-sm:px-2 max-sm:py-1.5 max-sm:leading-tight max-sm:text-balance max-sm:whitespace-normal"
+            >
               {label}
             </ToggleGroupItem>
           ))}
@@ -111,7 +119,7 @@ export const WalkOptions: React.FC<WalkOptionsProps> = ({
               setWantedStart(e.target.value);
               onChange({ ...options, startTime: e.target.value });
             }}
-            className="h-11 w-full rounded-lg border border-input bg-card px-3"
+            className={PICKER}
           />
         </div>
 
