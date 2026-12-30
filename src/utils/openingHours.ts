@@ -11,18 +11,19 @@ const DAY = 24 * 60 * 60 * 1000;
 const SAVED = "opening-hours";
 const savedSchema = z.object({ at: z.number(), tags: z.record(z.string(), z.string()) });
 const overpassSchema = z.object({
+  remark: z.undefined().optional(), // it gave up partway, so some places are missing
   elements: z.array(
     z.object({ type: z.string(), id: z.number(), tags: z.object({ opening_hours: z.string().optional() }).optional() }),
   ),
 });
 
 /** OpenStreetMap's opening hours, by its own ids. */
-const lookUp = async () => {
+const lookUp = async (now: number) => {
   const ids = EDINBURGH_LOCATIONS.flatMap((l) => (l.osm ? [l.osm] : [])).map((osm) => `${osm.replace("/", "(")});`);
   const res = await fetch("https://overpass-api.de/api/interpreter", {
     method: "POST",
-    body: new URLSearchParams({ data: `[out:json][timeout:8];(${ids.join("")});out tags;` }),
-    signal: AbortSignal.timeout(8000),
+    body: new URLSearchParams({ data: `[out:json][timeout:4];(${ids.join("")});out tags;` }),
+    signal: AbortSignal.timeout(4000),
   });
   if (!res.ok) throw new Error(`Overpass returned ${res.status}`);
   const { elements } = overpassSchema.parse(await res.json());
@@ -30,6 +31,11 @@ const lookUp = async () => {
     elements.flatMap((e) => (e.tags?.opening_hours ? [[`${e.type}/${e.id}`, e.tags.opening_hours] as const] : [])),
   );
   if (!Object.keys(tags).length) throw new Error("Overpass returned no opening hours");
+  try {
+    localStorage.setItem(SAVED, JSON.stringify({ at: now, tags }));
+  } catch {
+    // Storage is blocked or full, so look them up again next time
+  }
   return tags;
 };
 
@@ -48,26 +54,25 @@ export const readTimes = async (tags: Record<string, string>): Promise<OpeningTi
   return times;
 };
 
-/** Kept for a day, as it's a free service. If a new lookup fails, uses the last one for up to a month. */
+/**
+ * Looked up once a day, as it's a free service. A saved copy up to a month old is used straight away,
+ * and refreshed for next time. Empty if there's nothing to go on, never an error: a walk can do without.
+ */
 export const getOpeningTimes = async (now = Date.now()): Promise<OpeningTimes> => {
+  const failed = (error: unknown) => console.error("Opening hours lookup failed:", error);
   let saved: z.infer<typeof savedSchema> | undefined;
   try {
     saved = savedSchema.parse(JSON.parse(localStorage.getItem(SAVED)!));
   } catch {
     // Nothing saved yet, or the browser blocks storage
   }
-  if (saved && now - saved.at < DAY) return readTimes(saved.tags);
   try {
-    const tags = await lookUp();
-    try {
-      localStorage.setItem(SAVED, JSON.stringify({ at: now, tags }));
-    } catch {
-      // Storage is blocked or full, so look them up again next time
-    }
-    return readTimes(tags);
+    if (!saved || now - saved.at > 30 * DAY) return await readTimes(await lookUp(now));
+    if (now - saved.at > DAY) lookUp(now).catch(failed);
+    return await readTimes(saved.tags);
   } catch (error) {
-    console.error("Opening hours lookup failed:", error);
-    return readTimes(saved && now - saved.at < 30 * DAY ? saved.tags : {});
+    failed(error);
+    return {};
   }
 };
 
@@ -75,9 +80,10 @@ export const getOpeningTimes = async (now = Date.now()): Promise<OpeningTimes> =
 export const hoursUnknown = (place: Location, times: OpeningTimes) => !!place.osm && !times[place.id];
 
 // Festive hours vary each year, so unless a place lists its own, assume the worst rather than send someone to a locked door.
+// A date after a dash only ends a season, such as "Nov 01-Dec 24".
 const SHUT = ["12-25", "12-26", "01-01"];
 const EARLY_CLOSE = ["12-24", "12-31"];
-const LISTS_FESTIVE = /\b(Dec (2[4-6]|31)|Jan 0?1|PH)\b/;
+const LISTS_FESTIVE = /(?<!-)\b(Dec 2[4-6]|PH)\b/;
 // Least time to get out of Holyrood Park before dark
 export const DESCENT_MIN = 45;
 
@@ -85,7 +91,7 @@ const openingHours = (place: Location, date: string, times: OpeningTimes) => {
   if (!place.osm) return { from: 0, to: 24 * 60 };
   const hours = times[place.id];
   const day = date.slice(5);
-  const assumed = !hours || !LISTS_FESTIVE.test(hours.prettifyValue());
+  const assumed = !place.festiveAsUsual && !LISTS_FESTIVE.test(hours?.prettifyValue() ?? "");
   if (!hours || (assumed && SHUT.includes(day))) return null;
   // The library reads and returns times on the device's own clock, whatever its time zone
   const [year, month, dayOfMonth] = date.split("-").map(Number);

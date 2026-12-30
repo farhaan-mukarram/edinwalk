@@ -83,6 +83,61 @@ test("without opening hours, still gives a walk and says what's missing", async 
   await expect(page.getByRole("button", { name: "Share this walk" })).toBeVisible();
 });
 
+test("still gives a walk when the opening hours library doesn't load", async ({ page }) => {
+  await page.route(/opening_hours/, (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByText("We couldn't look up opening times")).toBeVisible();
+  await expect(page.getByRole("button", { name: "See the full walk" })).toBeEnabled();
+});
+
+test("keeps the form when the planner doesn't load, and can try again", async ({ page }) => {
+  await page.route(/highs.*\.wasm/, (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
+  await page.getByLabel("Time you have").selectOption("3");
+  await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
+  await page.unroute(/highs.*\.wasm/);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "See the full walk" })).toBeEnabled();
+  await expect(page.getByLabel("Time you have")).toHaveValue("3");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("a refresh stays on About, and goes back to the same walk", async ({ page }) => {
+  await page.goto(SUMMER);
+  await expect(page.getByRole("button", { name: "Share this walk" })).toBeVisible();
+  const address = page.url();
+  await page.getByRole("banner").getByRole("button", { name: "About" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How your walk is picked");
+  await page.getByRole("button", { name: "Your walk" }).first().click();
+  await expect(page.getByRole("button", { name: "Share this walk" })).toBeVisible();
+  expect(page.url()).toBe(address);
+});
+
+test("a refresh when nothing fits still lets us pick the theme", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Start from").selectOption("botanic-garden");
+  await page.getByLabel("Start time").fill("23:55");
+  await expect(page.getByText("Nothing on this walk fits that time.").first()).toBeVisible();
+  await expect(page).toHaveURL(/time=23/);
+  await page.reload();
+  await expect(page.getByText("Nothing on this walk fits that time.").first()).toBeVisible();
+  await page.getByLabel("Start time").fill("10:30");
+  await expect(page.getByText("Our pick for today")).toBeVisible();
+});
+
+test("trying today's date doesn't change the start time for other days", async ({ page }) => {
+  await page.clock.setFixedTime("2027-01-13T17:10:00Z");
+  await page.goto("/");
+  const start = page.locator("#time");
+  await expect(start).toHaveValue("10:00");
+  await page.getByLabel("Date").fill("2027-01-13");
+  await expect(start).toHaveValue("17:30");
+  await page.getByLabel("Date").fill("2027-01-16");
+  await expect(start).toHaveValue("10:00");
+});
+
 test("keeps only the newest walk when choices change quickly", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "See the full walk" })).toBeEnabled();

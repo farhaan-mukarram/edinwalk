@@ -93,6 +93,7 @@ export const EDINBURGH_LOCATIONS: Location[] = [
     visitMin: 20,
     views: 12478,
     osm: 'relation/963806',
+    festiveAsUsual: true,
     website: 'https://www.edinburghoutdoors.org.uk/directory-record/112/princes-street-gardens',
   },
   {

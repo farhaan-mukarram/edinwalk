@@ -20,6 +20,8 @@ export interface Location {
   views: number;
   /** Where OpenStreetMap keeps its opening hours. Left out for open-air places that never close. */
   osm?: string;
+  /** Keeps its usual hours at Christmas and New Year, though OpenStreetMap doesn't say so */
+  festiveAsUsual?: boolean;
   /** Out in Holyrood Park: a walk can't begin here, and it needs daylight, including to get back */
   holyroodPark?: boolean;
   /** Not a sensible stop after dark, even if it stays open */

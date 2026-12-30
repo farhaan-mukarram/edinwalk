@@ -6,16 +6,17 @@ const waiting = new Map<number, { resolve: (chosen: string[]) => void; reject: (
 
 const startWorker = () => {
   const started = new Worker(new URL("./solver.worker.ts", import.meta.url), { type: "module" });
-  started.onmessage = ({ data }: MessageEvent<Reply>) => {
-    const caller = waiting.get(data.id);
-    waiting.delete(data.id);
-    if (data.error === undefined) caller?.resolve(data.chosen);
-    else caller?.reject(new Error(data.error));
-  };
-  started.onerror = (event) => {
-    waiting.forEach(({ reject }) => reject(new Error(event.message || "The planner didn't load")));
+  // A worker that failed to load never recovers, so the next walk starts a new one
+  const fail = (message: string) => {
+    waiting.forEach(({ reject }) => reject(new Error(message)));
     stopSolving();
   };
+  started.onmessage = ({ data }: MessageEvent<Reply>) => {
+    if (data.error !== undefined) return fail(data.error);
+    waiting.get(data.id)?.resolve(data.chosen);
+    waiting.delete(data.id);
+  };
+  started.onerror = (event) => fail(event.message || "The planner didn't load");
   return started;
 };
 

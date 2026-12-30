@@ -8,7 +8,7 @@ import { defaultStart, explainPick, hasPassed, notPast, pickTheme } from "./pick
 import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, toQuery } from "./share";
 import { getOpeningTimes, readTimes } from "./openingHours";
 import { TAGS } from "../test/openingHours";
-import { addTips, buildTour as build, recommendTour as recommend, walkWindow } from "./tourGenerator";
+import { addTips, buildTour as build, planWalk, recommendTour as recommend, walkWindow } from "./tourGenerator";
 
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
@@ -368,20 +368,36 @@ test("without opening hours, a walk only has places that never close", async () 
   expect(tour).toMatchObject({ hoursUnknown: true, leftOut: { id: "surgeons-hall" }, leftOutUnknown: true });
 });
 
-test("opening hours are looked up once a day, and the last ones cover a failed lookup", async () => {
+test("opening hours are looked up once a day, and a saved copy is used without waiting", async () => {
   const store = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
   const elements = Object.entries(TAGS).map(([osm, opening_hours]) => ({ type: osm.split("/")[0], id: Number(osm.split("/")[1]), tags: { opening_hours } }));
   const lookup = vi.fn(async () => Response.json({ elements: [...elements, { type: "way", id: 1 }] }));
   vi.stubGlobal("fetch", lookup);
   const day = 24 * 60 * 60 * 1000;
-  expect(Object.keys(await getOpeningTimes(day)).sort()).toEqual(Object.keys(times).sort());
+  const known = Object.keys(times);
+  // It gave up partway, so don't save what it has
+  lookup.mockResolvedValueOnce(Response.json({ remark: "runtime error: Query timed out", elements: elements.slice(0, 1) }));
+  expect(await getOpeningTimes(day)).toEqual({});
+  expect(store.size).toBe(0);
+  expect(Object.keys(await getOpeningTimes(day))).toEqual(known);
   await getOpeningTimes(1.9 * day);
-  expect(lookup).toHaveBeenCalledTimes(1);
-  lookup.mockResolvedValue(new Response("busy", { status: 504 }));
-  expect(Object.keys(await getOpeningTimes(3 * day))).toHaveLength(Object.keys(times).length);
   expect(lookup).toHaveBeenCalledTimes(2);
+  lookup.mockReturnValue(new Promise(() => {})); // never answers
+  expect(Object.keys(await getOpeningTimes(3 * day))).toEqual(known);
+  expect(lookup).toHaveBeenCalledTimes(3);
+  lookup.mockResolvedValue(new Response("busy", { status: 504 }));
   expect(await getOpeningTimes(40 * day)).toEqual({}); // too old to trust
+});
+
+test("a sunset walk shows the weather for its own hours, whoever picked it", async () => {
+  const hours = (value: (hour: number) => number) => Array.from({ length: 24 }, (_, hour) => value(hour));
+  const forecast = { weather_code: hours(() => 1), temperature_2m: hours((h) => h), precipitation_probability: hours(() => 0) };
+  const options = { date: "2027-01-20", startTime: "12:00", durationHours: 6 };
+  const ours = await planWalk(options, null, forecast, times);
+  expect(ours.tour.theme).toBe("sunset"); // the sun sets at 16:18
+  expect(ours.tour.weather.summary).toContain("13 to 17°C");
+  expect(await planWalk(options, "sunset", forecast, times)).toEqual(ours);
 });
 
 test("opening hours nobody can read are left out", async () => {

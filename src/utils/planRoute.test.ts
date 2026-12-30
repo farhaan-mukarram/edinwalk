@@ -6,7 +6,7 @@ import walks from "../data/walks.json";
 import { daylight } from "./daylight";
 import { TAGS } from "../test/openingHours";
 import { openOn, readTimes } from "./openingHours";
-import { planRoute, timeRoute, type Candidate, type RouteInput } from "./planRoute";
+import { planRoute, timeRoute, type Candidate, type RouteInput, type Visit } from "./planRoute";
 import { buildTour as build } from "./tourGenerator";
 import { toMinutes } from "./time";
 import type { TourPreferences, Weather } from "../types";
@@ -29,6 +29,7 @@ const randomCase = (seed: number): RouteInput & { candidates: Candidate[] } => {
   return {
     start: 600,
     end: 600 + int(1, 5) * 60,
+    late: next() < 0.5,
     maxWait: [0, 10, 20, 60, Infinity][int(0, 4)],
     origin: next() < 0.5 ? "a" : undefined,
     walkMin: (a, b) => walk.get(a < b ? a + b : b + a)!,
@@ -49,15 +50,17 @@ test("matches brute force on 200 random cases", async () => {
       ids.reduce((sum, id) => sum + input.candidates.find((c) => c.id === id)!.value, 0);
     let value = 0;
     const back = (id?: string) => input.candidates.find((c) => c.id === id)?.walkBackMin ?? 0;
-    let finish = input.start;
+    // How long the walk takes, from setting off
+    const length = (route: Visit[]) =>
+      route.length ? route.at(-1)!.leave + back(route.at(-1)!.id) - (input.late ? route[0].arrive - route[0].walkMin : input.start) : 0;
+    let shortest = 0;
     for (const ids of orders(input.candidates.map((c) => c.id))) {
       const route = timeRoute(input, ids);
       if (!route) continue;
-      const end = route.at(-1)!.leave + back(ids.at(-1));
-      if (score(ids) > value || (score(ids) === value && end < finish)) [value, finish] = [score(ids), end];
+      if (score(ids) > value || (score(ids) === value && length(route) < shortest)) [value, shortest] = [score(ids), length(route)];
     }
     const planned = await planRoute(input);
-    expect([seed, score(planned.map((v) => v.id)), (planned.at(-1)?.leave ?? input.start) + back(planned.at(-1)?.id)]).toEqual([seed, value, finish]);
+    expect([seed, score(planned.map((v) => v.id)), length(planned)]).toEqual([seed, value, shortest]);
   }
 });
 
@@ -107,6 +110,7 @@ test.each([
   ["princes-street-gardens", "2027-07-06", [420, 1320]],
   ["museum-of-edinburgh", "2027-02-07", null], // Sunday
   ["museum-of-edinburgh", "2027-08-01", [720, 1020]], // Sunday in August
+  ["princes-street-gardens", "2026-12-25", [420, 1080]], // its season dates aren't festive hours, but it stays open
   ["scottish-parliament", "2027-01-05", null], // OpenStreetMap has no hours for it
   ["grassmarket", "2026-12-25", [0, 1440]],
 ])("%s on %s is open %j", async (id, date, expected) => {
@@ -246,4 +250,11 @@ test("takes the slower way round when the quick one is too early to set off for 
   });
   expect(route.length).toBe(4);
   expect(route.at(-1)).toMatchObject({ id: "z", arrive: 70 });
+});
+
+test("a season that ends on 24 or 31 December isn't read as Christmas hours", async () => {
+  for (const [tag, open] of [["Jan 01-Oct 31 10:00-17:00; Nov 01-Dec 31 10:00-16:00", false], ["Nov 01-Dec 24 10:00-16:00", false], ["10:00-17:00; Dec 25-26 12:00-15:00", true]] as const) {
+    const hours = await readTimes({ "node/3072411821": tag });
+    expect([tag, openOn(place("surgeons-hall"), "2026-12-26", hours) !== null]).toEqual([tag, open]);
+  }
 });

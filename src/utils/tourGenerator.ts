@@ -2,7 +2,7 @@ import { EDINBURGH_LOCATIONS } from "../data/mockData";
 import climbs from "../data/climbs.json";
 import metres from "../data/walks.json";
 import type { Location, Theme, Tour, TourPreferences, Weather } from "../types";
-import { estimateCrowds } from "./conditions";
+import { estimateCrowds, weatherDuring } from "./conditions";
 import { daylight } from "./daylight";
 import { hoursUnknown, openOn, type OpeningTimes } from "./openingHours";
 import { explainPick, pickTheme } from "./pickTheme";
@@ -163,6 +163,24 @@ export const recommendTour = async (options: Omit<TourPreferences, "theme">, wea
   }
   if (!fallback) return { tour: await buildTour({ ...options, theme: pick }, weather, times), reason: undefined };
   return { tour: fallback, reason: fallback.theme === pick ? explainPick(fallback) : undefined };
+};
+
+/** The walk for these choices, with our pick of theme if they haven't chosen one. */
+export const planWalk = async (
+  options: Omit<TourPreferences, "theme">,
+  chosen: Theme | null,
+  forecast: Parameters<typeof weatherDuring>[0],
+  times: OpeningTimes,
+) => {
+  const weatherFor = (theme?: Theme) => weatherDuring(forecast, walkWindow({ ...options, theme }));
+  if (!chosen) {
+    const { tour, reason } = await recommendTour(options, weatherFor(), times);
+    // A sunset walk covers fewer hours than the ones it was picked for
+    return { tour: { ...tour, weather: weatherFor(tour.theme) }, reason };
+  }
+  const tour = await buildTour({ ...options, theme: chosen }, weatherFor(chosen), times);
+  const ours = chosen === pickTheme(weatherFor(), options.date, options.startTime, options.durationHours);
+  return { tour, reason: ours && tour.itinerary.length ? explainPick(tour) : undefined };
 };
 
 /** Returns the tour with AI tips, or unchanged if they aren't available. */

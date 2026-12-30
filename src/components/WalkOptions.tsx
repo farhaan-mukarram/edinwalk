@@ -40,65 +40,71 @@ const DateField: React.FC<{ value: string; onChange: (date: string) => void }> =
   );
 };
 
-export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, theme, onThemeChange }) => (
-  <section
-    aria-labelledby="options"
-    className="flex flex-col gap-4 rounded-2xl border p-4 sm:p-6 lg:flex-row lg:flex-wrap lg:gap-x-7 lg:px-6 lg:py-5"
-  >
-    <h2 id="options" className="text-2xl font-extrabold lg:sr-only">Make it yours</h2>
-    <div className="flex flex-col gap-2">
-      <span id="theme-label" className="leading-none font-medium">Theme</span>
-      <ToggleGroup
-        aria-labelledby="theme-label"
-        variant="outline"
-        className="flex-wrap"
-        value={theme ? [theme] : []}
-        onValueChange={([next]) => {
-          if (next) onThemeChange(next as Theme);
-        }}
-      >
-        {THEMES.map(({ id, label }) => (
-          <ToggleGroupItem key={id} value={id}>{label}</ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </div>
-
-    <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-3 gap-y-4 sm:grid-cols-3 lg:min-w-md">
-      <div className="flex min-w-0 flex-col gap-2">
-        <Label htmlFor="date" className="text-base leading-none">Date</Label>
-        <DateField value={options.date} onChange={(date) => onChange({ ...options, date, startTime: notPast(date, options.startTime) })} />
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-2">
-        <Label htmlFor="time" className="text-base leading-none">{theme === 'sunset' ? 'Earliest start' : 'Start time'}</Label>
-        <input
-          id="time"
-          type="time"
-          required
-          step={900}
-          value={options.startTime}
-          onChange={(e) => {
-            if (e.target.value) onChange({ ...options, startTime: e.target.value });
+export const WalkOptions: React.FC<WalkOptionsProps> = ({ options, onChange, theme, onThemeChange }) => {
+  // Trying today can push the start later, so remember what they wanted for the next date they try
+  const [wantedStart, setWantedStart] = React.useState(options.startTime);
+  return (
+    <section
+      aria-labelledby="options"
+      className="flex flex-col gap-4 rounded-2xl border p-4 sm:p-6 lg:flex-row lg:flex-wrap lg:gap-x-7 lg:px-6 lg:py-5"
+    >
+      <h2 id="options" className="text-2xl font-extrabold lg:sr-only">Make it yours</h2>
+      <div className="flex flex-col gap-2">
+        <span id="theme-label" className="leading-none font-medium">Theme</span>
+        <ToggleGroup
+          aria-labelledby="theme-label"
+          variant="outline"
+          className="flex-wrap"
+          value={theme ? [theme] : []}
+          onValueChange={([next]) => {
+            if (next) onThemeChange(next as Theme);
           }}
-          className="h-11 w-full rounded-lg border border-input bg-card px-3"
-        />
+        >
+          {THEMES.map(({ id, label }) => (
+            <ToggleGroupItem key={id} value={id}>{label}</ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-2 max-sm:col-span-full">
-        <Label htmlFor="duration" className="text-base leading-none">Time you have</Label>
-        <NativeSelect
-          id="duration"
-          className="w-full"
-          value={options.durationHours}
-          onChange={(e) => onChange({ ...options, durationHours: Number(e.target.value) })}
-        >
-          {[1, 2, 3, 4, 6].map((h) => (
-            <NativeSelectOption key={h} value={h}>
-              {h} {h === 1 ? 'hour' : 'hours'}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+      <div className="grid flex-1 grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-3 gap-y-4 sm:grid-cols-3 lg:min-w-md">
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label htmlFor="date" className="text-base leading-none">Date</Label>
+          <DateField value={options.date} onChange={(date) => onChange({ ...options, date, startTime: notPast(date, wantedStart) })} />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label htmlFor="time" className="text-base leading-none">{theme === 'sunset' ? 'Earliest start' : 'Start time'}</Label>
+          <input
+            id="time"
+            type="time"
+            required
+            step={900}
+            value={options.startTime}
+            onChange={(e) => {
+              if (!e.target.value) return;
+              setWantedStart(e.target.value);
+              onChange({ ...options, startTime: e.target.value });
+            }}
+            className="h-11 w-full rounded-lg border border-input bg-card px-3"
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-2 max-sm:col-span-full">
+          <Label htmlFor="duration" className="text-base leading-none">Time you have</Label>
+          <NativeSelect
+            id="duration"
+            className="w-full"
+            value={options.durationHours}
+            onChange={(e) => onChange({ ...options, durationHours: Number(e.target.value) })}
+          >
+            {[1, 2, 3, 4, 6].map((h) => (
+              <NativeSelectOption key={h} value={h}>
+                {h} {h === 1 ? 'hour' : 'hours'}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
       </div>
-    </div>
-  </section>
-);
+    </section>
+  );
+};

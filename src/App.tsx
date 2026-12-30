@@ -8,8 +8,8 @@ import { LeftOut, NothingFits, StopList } from "./components/StopList";
 import { TourMap } from "./components/TourMap";
 import { WalkOptions, type Options } from "./components/WalkOptions";
 import { THEMES } from "./data/mockData";
-import type { Selection, Theme, Tour } from "./types";
-import { getForecast, weatherDuring } from "./utils/conditions";
+import type { Selection, Theme, ThemeDetail, Tour, TourPreferences } from "./types";
+import { getForecast } from "./utils/conditions";
 import { daylight } from "./utils/daylight";
 import { formatDate } from "./utils/format";
 import { getOpeningTimes, type OpeningTimes } from "./utils/openingHours";
@@ -17,26 +17,19 @@ import { defaultStart, hasPassed, today } from "./utils/pickTheme";
 import { addressQuery, fromQuery, fromSaved, isWalkLink, shareQuery, type Place } from "./utils/share";
 import { stopSolving } from "./utils/solver";
 import { toTime } from "./utils/time";
-import { addTips, buildTour, recommendTour, walkWindow, WALKING_KMH } from "./utils/tourGenerator";
+import { addTips, planWalk, WALKING_KMH } from "./utils/tourGenerator";
 import { WalkProfile } from "./components/WalkProfile";
 import { WalkStats } from "./components/WalkStats";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-/** The walk for these choices, with our pick of theme if they haven't chosen one. */
-const makePlan = async (options: Options, chosen: Theme | null, forecast: Awaited<ReturnType<typeof getForecast>>, times: OpeningTimes) => {
-  const weather = weatherDuring(forecast, walkWindow({ ...options, theme: chosen ?? undefined }));
-  const recommended = await recommendTour(options, weather, times);
-  const preferences = { ...options, theme: chosen ?? recommended.tour.theme };
-  const ours = preferences.theme === recommended.tour.theme;
-  return {
-    options,
-    chosen,
-    preferences,
-    theme: THEMES.find((t) => t.id === preferences.theme)!,
-    reason: ours ? recommended.reason : undefined,
-    tour: ours ? recommended.tour : await buildTour(preferences, weather, times),
-  };
-};
+interface Plan extends Awaited<ReturnType<typeof planWalk>> {
+  /** The choices it was planned for */
+  options: Options;
+  chosen: Theme | null;
+  preferences: TourPreferences;
+  theme: ThemeDetail;
+}
 
 const everyMinute = (check: () => void) => {
   const timer = setInterval(check, 60_000);
@@ -47,18 +40,21 @@ const summary = ({ itinerary, totalDistanceKm, start, end }: Tour) =>
   `${itinerary.length} ${itinerary.length === 1 ? "stop" : "stops"}, ${totalDistanceKm} km, ${start} to about ${end}`;
 
 function App() {
-  const [shared] = React.useState(() => fromQuery(window.location.search));
+  const [link] = React.useState(() => fromQuery(window.location.search));
   // The address holds a started walk. The form's choices are only in the browser's history.
-  const [saved] = React.useState(() => (shared ? null : fromSaved(window.history.state)));
-  const [badLink, setBadLink] = React.useState(!shared && isWalkLink(window.location.search));
+  const [saved] = React.useState(() => fromSaved(window.history.state));
+  // A form where nothing fits is in the address too, but its saved choices say more
+  const shared = saved?.view === "pick" ? null : link;
+  const [badLink, setBadLink] = React.useState(!link && isWalkLink(window.location.search));
   const [view, setView] = React.useState<Place["view"]>(shared ? "walk" : (saved?.view ?? "pick"));
   const [about, setAbout] = React.useState(saved?.about ?? false);
   const [selected, setSelected] = React.useState<Selection | null>(null);
   const [options, setOptions] = React.useState<Options>(() => ({
-    durationHours: shared?.durationHours ?? 2,
+    durationHours: 2,
     ...defaultStart(),
     ...saved?.options,
     ...(shared && {
+      durationHours: shared.durationHours,
       date: shared.date,
       startTime: shared.startTime,
       startPoint: shared.startPoint,
@@ -68,8 +64,8 @@ function App() {
   }));
   const [forecast, setForecast] = React.useState<{ date: string; hours: Awaited<ReturnType<typeof getForecast>> } | null>(null);
   const [times, setTimes] = React.useState<OpeningTimes | null>(null);
-  const [plan, setPlan] = React.useState<Awaited<ReturnType<typeof makePlan>> | null>(null);
-  const [failed, setFailed] = React.useState<unknown>(null);
+  const [plan, setPlan] = React.useState<Plan | null>(null);
+  const [failure, setFailure] = React.useState<Pick<Plan, "options" | "chosen"> | null>(null);
   const [chosen, setChosen] = React.useState<Theme | null>(shared?.theme ?? saved?.chosen ?? null); // null means our pick
   const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(null);
   const tipsRequested = React.useRef<Tour | null>(null);
@@ -77,7 +73,8 @@ function App() {
   const { date } = options;
   // Until the new walk is ready, the one on screen is still for the old choices
   const checking = plan?.options !== options || plan.chosen !== chosen;
-  if (failed) throw failed; // to the error screen
+  // Any new choice tries again
+  const failed = failure?.options === options && failure.chosen === chosen;
 
   const title = React.useRef<HTMLHeadingElement>(null);
   const moved = React.useRef(false);
@@ -121,15 +118,22 @@ function App() {
     };
   }, [date]);
   React.useEffect(() => {
-    getOpeningTimes().then(setTimes, setFailed);
+    getOpeningTimes().then(setTimes);
   }, []);
 
   React.useEffect(() => {
     if (forecast?.date !== date || !times) return;
     let stale = false;
-    makePlan(options, chosen, forecast.hours, times).then(
-      (next) => !stale && setPlan(next),
-      (error) => !stale && setFailed(error),
+    planWalk(options, chosen, forecast.hours, times).then(
+      (walk) => {
+        if (stale) return;
+        const theme = THEMES.find((t) => t.id === walk.tour.theme)!;
+        setPlan({ ...walk, options, chosen, preferences: { ...options, theme: theme.id }, theme });
+      },
+      (error) => {
+        console.error("Planning failed:", error);
+        if (!stale) setFailure({ options, chosen });
+      },
     );
     return () => {
       stale = true;
@@ -224,6 +228,23 @@ function App() {
     </>
   );
 
+  const progress = failed ? (
+    <div role="alert" className="space-y-4 text-lg">
+      <p className="font-semibold">We couldn't plan this walk. Check your connection and try again.</p>
+      <Button
+        size="lg"
+        onClick={() => {
+          moved.current = true; // this button goes, so move the focus to the walk
+          setOptions({ ...options });
+        }}
+      >
+        Try again
+      </Button>
+    </div>
+  ) : (
+    <p role="status" className="text-lg">Planning your walk…</p>
+  );
+
   const navLinks = (className: string) =>
     ([["pick", "Your walk"], ["about", "About"]] as const).map(([id, label]) => (
       <button
@@ -282,7 +303,7 @@ function App() {
 
           <div className="px-5 py-8 sm:px-10 lg:py-12">
             {!plan || !tour || !walkReady ? (
-              <p role="status" className="text-lg">Planning your walk…</p>
+              progress
             ) : (
               <div className="max-w-xl space-y-6">
                 {intro}
@@ -333,7 +354,7 @@ function App() {
       ) : (
         <main className="mx-auto flex w-full max-w-[77.5rem] flex-1 flex-col gap-6 px-5 pb-8 sm:px-10 lg:pt-7">
           <div className="flex flex-col gap-5">
-            {plan && tour ? (
+            {plan && tour && !failed ? (
               <>
                 <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
                   <div className="space-y-3 lg:flex-1">{intro}</div>
@@ -359,7 +380,7 @@ function App() {
                 {!empty && <PhotoGrid tour={tour} className="max-lg:order-first max-lg:-mx-5 sm:max-lg:-mx-10" />}
               </>
             ) : (
-              <p role="status" className="min-h-[34rem] pt-6 text-lg">Planning your walk…</p>
+              <div className={cn("pt-6", !failed && "min-h-[34rem]")}>{progress}</div>
             )}
           </div>
 
@@ -373,7 +394,7 @@ function App() {
             }}
           />
 
-          {tour && (
+          {tour && !failed && (
             <>
               {!empty && <LeftOut tour={tour} />}
               {!empty && <WalkStats tour={tour} />}
