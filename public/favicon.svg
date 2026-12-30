@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1b365d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="12" cy="12" r="10" fill="#f2f2f2" />
-  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="#1b365d" stroke="#1b365d" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <clipPath id="tile"><rect width="32" height="32" rx="7" /></clipPath>
+  <g clip-path="url(#tile)">
+    <rect width="32" height="32" fill="#25343d" />
+    <path d="M-2 27h7l8-8h6l5 5h10v12H-2z" fill="#6d8a6e" stroke="#fff" stroke-width="2" stroke-linejoin="round" />
+    <path d="M16 19v-6" stroke="#fff" stroke-width="2" />
+    <circle cx="16" cy="9" r="5" fill="#f2c230" />
+  </g>
 </svg>

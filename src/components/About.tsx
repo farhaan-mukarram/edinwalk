@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Theme } from '../types';
 import { THEMES, EDINBURGH_LOCATIONS } from '../data/mockData';
-import { Photo, PhotoCredit } from './Photo';
+import { Photo } from './Photo';
 import { WALKING_KMH } from '../utils/tourGenerator';
 
 // Matches pickTheme()
@@ -12,7 +12,7 @@ const WALKS: Record<Theme, { photo: string; when: string }> = {
   'old-and-new-town': { photo: 'edinburgh-castle', when: "When it's dry but too dark for the others, or there's no forecast" },
 };
 
-/** The best-known ones, as the full list is long. Every place is in the photo credits. */
+/** The best-known ones, as the full list is long */
 const places = (theme: Theme) => {
   const all = EDINBURGH_LOCATIONS.filter((l) => l.themes.includes(theme)).sort((a, b) => b.views - a.views);
   return `${all.length} places, including ${new Intl.ListFormat('en-GB').format(all.slice(0, 3).map((l) => l.name))}.`;
@@ -39,7 +39,7 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({ titl
         How your walk is picked
       </h1>
       <p className="max-w-prose pt-1 text-lg leading-snug">
-        Too many choices make a day out harder to plan, so EdinGuide starts you with one walk. Change
+        Too many choices make a day out harder to plan, so EdinWalk starts you with one walk. Change
         anything you like from there.
       </p>
     </div>
@@ -80,20 +80,5 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({ titl
         ]}
       />
     </div>
-
-    <section className="space-y-4 border-t pt-7 text-sm text-muted-foreground">
-      <h2 className="text-2xl font-extrabold text-foreground">Credits</h2>
-      <p className="max-w-prose">
-        Forecasts from <a className="underline" href="https://open-meteo.com/">Open-Meteo</a>. Map,
-        places and walking routes © <a className="underline" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Heights from Mapzen terrain tiles, through <a className="underline" href="https://www.opentopodata.org/">Open Topo Data</a>.
-      </p>
-      <ul className="gap-x-8 sm:columns-2 lg:columns-3">
-        {EDINBURGH_LOCATIONS.map((l) => (
-          <li key={l.id} className="break-inside-avoid pb-2">
-            {l.name}: <PhotoCredit id={l.id} />
-          </li>
-        ))}
-      </ul>
-    </section>
   </div>
 );

@@ -24,13 +24,3 @@ export const Photo: React.FC<{ id: string; className?: string; decorative?: bool
     />
   );
 };
-
-export const PhotoCredit: React.FC<{ id: string }> = ({ id }) => {
-  const { author, license, licenseUrl, source } = PHOTOS[id];
-  return (
-    <>
-      <a href={source} className="underline">Photo by {author}</a>,{' '}
-      {licenseUrl ? <a href={licenseUrl} className="underline">{license}</a> : license}, cropped
-    </>
-  );
-};

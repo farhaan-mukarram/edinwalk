@@ -1,7 +1,7 @@
 import React from "react";
 import { About } from "./components/About";
 import { ItineraryView } from "./components/ItineraryView";
-import { PhotoCredit } from "./components/Photo";
+import { Footer } from "./components/Footer";
 import { PhotoGrid } from "./components/PhotoGrid";
 import { ShareButton } from "./components/ShareButton";
 import { LeftOut, NothingFits, StopList } from "./components/StopList";
@@ -196,9 +196,24 @@ function App() {
     </>
   );
 
+  const navLinks = (className: string) =>
+    ([["pick", "Your walk"], ["about", "About"]] as const).map(([id, label]) => (
+      <button
+        key={id}
+        onClick={() => {
+          if (about !== (id === "about")) goTo({ about: !about });
+          else window.scrollTo(0, 0);
+        }}
+        aria-current={about === (id === "about") ? "page" : undefined}
+        className={className}
+      >
+        {label}
+      </button>
+    ));
+
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="z-10 flex h-16 items-center justify-between border-b bg-card px-5 sm:px-10 lg:sticky lg:top-0">
+      <header className="z-10 flex h-16 items-center justify-between bg-foreground px-5 text-background [--ring:#fff] sm:px-10 lg:sticky lg:top-0">
         {!about && (
           <a
             href="#walk"
@@ -211,20 +226,14 @@ function App() {
             Skip to walk
           </a>
         )}
-        <span className="text-xl font-extrabold">EdinGuide AI</span>
-        <nav className="flex gap-6">
-          {([["pick", "Your walk"], ["about", "About"]] as const).map(([id, label]) => (
-            <button
-              key={id}
-              onClick={() => {
-                if (about !== (id === "about")) goTo({ about: !about });
-              }}
-              aria-current={about === (id === "about") ? "page" : undefined}
-              className="py-2.5 font-semibold underline-offset-8 outline-offset-4 hover:underline aria-[current=page]:underline aria-[current=page]:decoration-primary aria-[current=page]:decoration-3"
-            >
-              {label}
-            </button>
-          ))}
+        <span className="flex items-center gap-2.5 text-xl font-extrabold">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-9 max-[359px]:hidden" />
+          EdinWalk
+        </span>
+        <nav className="flex gap-1">
+          {navLinks(
+            "rounded-lg px-2 py-2.5 font-semibold hover:bg-background/15 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground min-[360px]:px-3",
+          )}
         </nav>
       </header>
 
@@ -358,19 +367,11 @@ function App() {
                   )}
                 </div>
               </div>
-              {!empty && (
-                <p className="text-sm text-muted-foreground">
-                  {tour.itinerary.map(({ location }) => (
-                    <React.Fragment key={location.id}>
-                      {location.name}: <PhotoCredit id={location.id} />.{" "}
-                    </React.Fragment>
-                  ))}
-                </p>
-              )}
             </>
           )}
         </main>
       )}
+      <Footer>{navLinks("min-h-11 underline underline-offset-4")}</Footer>
     </div>
   );
 }

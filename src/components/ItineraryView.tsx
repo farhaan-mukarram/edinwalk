@@ -2,7 +2,7 @@ import React from 'react';
 import type { Selection, Tour } from '../types';
 import { formatDuration, formatGettingThere } from '../utils/format';
 import { cn } from '@/lib/utils';
-import { Photo, PhotoCredit } from './Photo';
+import { Photo } from './Photo';
 
 const LINK = 'min-h-11 py-2.5 underline underline-offset-4'; // tall enough to tap
 
@@ -63,12 +63,9 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ tour, tipsLoading,
                   {formatGettingThere({ walkMin, waitMin })} before this stop
                 </p>
               )}
-              <figure className="py-2">
+              <div className="py-2">
                 <Photo id={location.id} />
-                <figcaption className="mt-1 text-sm text-muted-foreground">
-                  <PhotoCredit id={location.id} />
-                </figcaption>
-              </figure>
+              </div>
               <p>{location.description}</p>
               <div className="flex flex-wrap gap-x-5">
                 <button type="button" onClick={() => onSelect(location.id)} className={LINK}>
