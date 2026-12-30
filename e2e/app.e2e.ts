@@ -1,0 +1,124 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const cors = { "access-control-allow-origin": "*" };
+const PHONE = { width: 390, height: 844 };
+const SUMMER = "?theme=nature&date=2027-07-10&time=18:00&hours=2";
+
+const stopNames = (page: Page) => page.locator("ol h3").allTextContents();
+
+/** Picks from a menu as a person would, with the menu on screen. */
+const choose = async (menu: Locator, value: string) => {
+  await menu.scrollIntoViewIfNeeded();
+  await menu.selectOption(value);
+};
+
+/** Answers for OpenAI with one tip per stop, or an error. Returns the calls made. */
+const mockTips = async (page: Page, status = 200) => {
+  const calls: string[] = [];
+  await page.route("https://api.openai.com/**", (route) => {
+    const body = route.request().postData() ?? "";
+    calls.push(body);
+    if (status !== 200) return route.fulfill({ status, headers: cors, json: { error: { message: "Mocked failure" } } });
+    // The prompt lists each stop as "- id: name"
+    const stops = [...body.matchAll(/\\n- ([a-z0-9-]+): /g)].map(([, id]) => ({
+      id,
+      weatherAdvice: `Weather tip for ${id}`,
+      crowdAdvice: `Crowd tip for ${id}`,
+    }));
+    return route.fulfill({
+      headers: cors,
+      json: {
+        id: "resp_1",
+        object: "response",
+        created_at: 1,
+        status: "completed",
+        model: "mock",
+        output: [
+          {
+            type: "message",
+            id: "msg_1",
+            role: "assistant",
+            status: "completed",
+            content: [{ type: "output_text", text: JSON.stringify({ stops }), annotations: [] }],
+          },
+        ],
+        usage: { input_tokens: 1, output_tokens: 1 },
+      },
+    });
+  });
+  return calls;
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime("2027-01-13T10:00:00Z"); // a Wednesday
+  // Nothing may reach a real service. Later routes win, so tests can answer for one.
+  await page.route((url) => url.hostname !== "localhost", (route) => route.abort());
+  await page.route("https://api.open-meteo.com/**", async (route) => {
+    await new Promise((done) => setTimeout(done, 300)); // slow enough to see the old forecast in use
+    const day = (value: number) => Array(24).fill(value);
+    await route.fulfill({
+      headers: cors,
+      json: { hourly: { weather_code: day(1), temperature_2m: day(15), precipitation_probability: day(0) } },
+    });
+  });
+});
+
+test("opens on a finished walk, and asks for AI tips only once it's opened", async ({ page }) => {
+  const calls = await mockTips(page);
+  await page.goto("/");
+  await expect(page.getByText("Our pick for today")).toBeVisible();
+  const stops = await stopNames(page);
+  expect(stops.length).toBeGreaterThan(1);
+  expect(calls).toHaveLength(0);
+
+  await page.getByRole("button", { name: "See the full walk" }).click();
+  await expect(page.getByText(/^Crowd tip for /)).toHaveCount(stops.length);
+  expect(calls).toHaveLength(1);
+});
+
+test("keeps the walk when the AI fails", async ({ page }) => {
+  await mockTips(page, 401);
+  await page.goto(SUMMER);
+  await expect(page.getByText("AI tips aren't available for this walk.")).toBeVisible();
+  await expect(page.getByText("Calton Hill").first()).toBeVisible();
+});
+
+test("a link to a walk with no stops that fit opens the form", async ({ page }) => {
+  await page.goto("?theme=nature&date=2027-12-31&time=18:00&hours=2");
+  await expect(page.getByText("Nothing on this walk fits that time.").first()).toBeVisible();
+  await expect(page.getByLabel("Date")).toHaveValue("2027-12-31");
+});
+
+test("Back returns to the walk after trying a date when nothing fits", async ({ page }) => {
+  await page.goto(SUMMER);
+  await page.getByRole("button", { name: "Change this walk" }).click();
+  const stops = await stopNames(page);
+  expect(stops.length).toBeGreaterThan(1);
+  await page.getByLabel("Date").fill("2027-12-31");
+  await expect(page.getByText("Nothing on this walk fits that time.").first()).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Share this walk" })).toBeVisible();
+  await expect(page).toHaveURL(/date=2027-07-10/);
+  await page.getByRole("button", { name: "Change this walk" }).click();
+  await expect.poll(() => stopNames(page)).toEqual(stops);
+});
+
+test.describe("on a phone, messages show where the change was made", () => {
+  test.use({ viewport: PHONE });
+
+  test("a place that no longer fits", async ({ page }) => {
+    await page.goto("/");
+    await choose(page.getByLabel("Must include"), "edinburgh-castle");
+    await expect(page.locator("ol h3", { hasText: "Edinburgh Castle" })).toBeVisible();
+    await choose(page.getByLabel("Time you have"), "1");
+    await expect(page.getByText("We couldn't fit in Edinburgh Castle").first()).toBeInViewport();
+  });
+
+  test("a starting point nothing fits from", async ({ page }) => {
+    await page.goto("?theme=sunset&date=2027-01-20&time=13:00&hours=1");
+    await page.getByRole("button", { name: "Change this walk" }).click();
+    await choose(page.getByLabel("Start from"), "botanic-garden");
+    await expect(page.getByRole("region", { name: "Stops" }).getByText("Nothing on this walk fits that time.")).toBeInViewport();
+  });
+});
