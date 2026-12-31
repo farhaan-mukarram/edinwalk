@@ -108,6 +108,9 @@ export const TourMap: React.FC<TourMapProps> = ({
   const [pathsFailed, setPathsFailed] = React.useState(false);
   const [tilesFailed, setTilesFailed] = React.useState(false);
   const [still] = React.useState(stillMap);
+  const [touch] = React.useState(
+    () => window.matchMedia("(pointer: coarse)").matches,
+  );
   React.useEffect(() => {
     import("../data/paths.json").then(
       (module) => setPaths(module.default as unknown as Paths),
@@ -165,6 +168,7 @@ export const TourMap: React.FC<TourMapProps> = ({
       center={[55.9486, -3.1999]}
       zoom={zoom}
       scrollWheelZoom={false}
+      dragging={!touch} // one finger scrolls the page, two move the map
       zoomAnimation={!still}
       fadeAnimation={!still}
       inertia={!still}

@@ -177,6 +177,15 @@ function App() {
           never close. Refresh to try again.
         </p>
       )}
+      {tour.weather.storms &&
+        [tour.origin, ...tour.itinerary.map((i) => i.location)].some(
+          (place) => place?.holyroodPark,
+        ) && (
+          <p role="status" className="border-l-4 border-foreground pl-3">
+            Thunderstorms are possible, so stay off the hills if you hear
+            thunder.
+          </p>
+        )}
       {passed && !empty && (
         <p className="border-l-4 border-foreground pl-3">
           This walk was due to start at {tour.start}

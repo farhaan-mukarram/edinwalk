@@ -87,11 +87,17 @@ export const weatherDuring = (
   const chance = chances.length
     ? `, ${Math.max(...chances)}% chance of rain or snow`
     : "";
+  const wetSky = code >= 51; // drizzle, rain, snow or storms
+  const storms = code >= 95;
+  const enough = storms ? 30 : 50; // more careful with storms, as some walks go up hills
+  // Without a chance to go by, trust the type
+  const wet = chances.length ? Math.max(...chances) >= enough : wetSky;
   return {
     available: true,
     summary: `${SKIES.find(([upTo]) => code <= upTo)![1]}, ${min === max ? "" : `${min} to `}${max}°C${chance}`,
-    // Without a chance to go by, 51 and up is drizzle, rain, snow or storms
-    wet: chances.length ? Math.max(...chances) >= 50 : code >= 51,
+    wet,
+    mayRain: wetSky && !wet,
+    storms,
   };
 };
 

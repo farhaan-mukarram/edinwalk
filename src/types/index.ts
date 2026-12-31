@@ -51,6 +51,10 @@ export interface Weather {
   available: boolean;
   summary: string;
   wet?: boolean;
+  /** Not wet enough to plan around, but the forecast still shows rain, snow or storms */
+  mayRain?: boolean;
+  /** Thunderstorms are forecast, whatever the chance */
+  storms?: boolean;
 }
 
 export interface ItineraryItem {

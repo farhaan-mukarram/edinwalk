@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { getForecast } from "./conditions";
 import { getOpeningTimes, type OpeningTimes } from "./openingHours";
-import { stopSolving } from "./solver";
+import { stopSolving, warmUp } from "./solver";
 import { addTips, planWalk } from "./tourGenerator";
 
 interface Request {
@@ -69,6 +69,7 @@ export const useWalk = (
     };
   }, [date]);
   React.useEffect(() => {
+    warmUp();
     getOpeningTimes().then(setTimes);
   }, []);
 

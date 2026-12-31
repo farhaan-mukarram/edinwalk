@@ -167,7 +167,10 @@ export const recommendTour = async (
     options.startTime,
     options.durationHours,
   );
-  const asked = options.mustInclude ? place(options.mustInclude) : undefined;
+  const wanted = options.mustInclude ? place(options.mustInclude) : undefined;
+  // If it's shut all day, no other theme could fit it in either
+  const asked =
+    wanted && openOn(wanted, options.date, times) ? wanted : undefined;
   const others: Theme[] = ["old-and-new-town", "dark-history", "nature"];
   // Themes that suit the place they asked for come first, starting with our pick. A sunset walk is only
   // ever our pick, because it would move the walk to another time of day.
@@ -181,7 +184,7 @@ export const recommendTour = async (
   for (const theme of order) {
     const tour = await buildTour({ ...options, theme }, weather, times);
     if (!tour.itinerary.length) continue;
-    if (!tour.leftOut) {
+    if (!tour.leftOut || !asked) {
       if (theme === pick) return { tour, reason: explainPick(tour) };
       return {
         tour,

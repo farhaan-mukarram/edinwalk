@@ -89,22 +89,26 @@ test("still gives a walk when the opening hours library doesn't load", async ({
   ).toBeEnabled();
 });
 
-test("keeps the form when the planner doesn't load, and can try again", async ({
-  page,
-}) => {
-  await page.route(/highs.*\.wasm/, (route) => route.abort());
-  await page.goto("/");
-  await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
-  await page.getByLabel("Time you have").selectOption("3");
-  await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
-  await page.unroute(/highs.*\.wasm/);
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(
-    page.getByRole("button", { name: "See the full walk" }),
-  ).toBeEnabled();
-  await expect(page.getByLabel("Time you have")).toHaveValue("3");
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-});
+for (const [part, file] of [
+  ["code", /solver\.worker/],
+  ["engine", /highs.*\.wasm/],
+] as const)
+  test(`keeps the form when the planner's ${part} doesn't load, and can try again`, async ({
+    page,
+  }) => {
+    await page.route(file, (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
+    await page.getByLabel("Time you have").selectOption("3");
+    await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
+    await page.unroute(file);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(
+      page.getByRole("button", { name: "See the full walk" }),
+    ).toBeEnabled();
+    await expect(page.getByLabel("Time you have")).toHaveValue("3");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  });
 
 test("a refresh stays on About, and goes back to the same walk", async ({
   page,
@@ -113,6 +117,7 @@ test("a refresh stays on About, and goes back to the same walk", async ({
   await expect(
     page.getByRole("button", { name: "Share this walk" }),
   ).toBeVisible();
+  await expect(page).toHaveURL(/stops=/); // added just after the walk appears
   const address = page.url();
   await page.getByRole("banner").getByRole("button", { name: "About" }).click();
   await page.reload();
@@ -201,6 +206,35 @@ test("the real server addresses answer, and refuse a bad request", async ({
   expect(await hours.json()).toEqual({ error: "Takes no options" });
 });
 
+test("warns about storms only on a walk with hills", async ({ page }) => {
+  await page.route("https://api.open-meteo.com/**", (route) => {
+    const day = (value: number) => Array(24).fill(value);
+    return route.fulfill({
+      headers: cors,
+      json: {
+        hourly: {
+          weather_code: day(95),
+          temperature_2m: day(15),
+          precipitation_probability: day(10),
+        },
+      },
+    });
+  });
+  await page.goto("?theme=nature&date=2027-07-10&time=10:00&hours=4");
+  await expect(
+    page.locator("ol h3", { hasText: "Arthur's Seat" }),
+  ).toBeVisible();
+  const warning = page.getByText("stay off the hills if you hear thunder");
+  await expect(warning).toBeVisible();
+  await page.getByRole("button", { name: "Change this walk" }).click();
+  await expect(warning).toBeVisible();
+  await page.getByRole("button", { name: "Old Town & New Town" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Old Town & New Town",
+  );
+  await expect(warning).toBeHidden();
+});
+
 test("keeps the walk when the AI fails", async ({ page }) => {
   await mockTips(page, 502);
   await page.goto(SUMMER);
@@ -239,6 +273,32 @@ test("Back returns to the walk after trying a date when nothing fits", async ({
   await expect(page).toHaveURL(/date=2027-07-10/);
   await page.getByRole("button", { name: "Change this walk" }).click();
   await expect.poll(() => stopNames(page)).toEqual(stops);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
+
+  test("a swipe on the map scrolls the page", async ({ page }) => {
+    await page.goto("/");
+    const map = page.locator(".leaflet-container");
+    await map.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const before = await page.evaluate(() => window.scrollY);
+    const touch = await page.context().newCDPSession(page);
+    const swipe = (type: "touchStart" | "touchMove", y: number) =>
+      touch.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: [{ x: 195, y }],
+      });
+    await swipe("touchStart", 500);
+    for (let y = 485; y >= 350; y -= 15) await swipe("touchMove", y);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(before + 50);
+  });
 });
 
 test.describe("on a phone, messages show where the change was made", () => {

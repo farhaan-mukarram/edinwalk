@@ -25,9 +25,7 @@ export const Footer: React.FC<{ children: React.ReactNode }> = ({
       <div className="mx-auto flex max-w-[77.5rem] flex-wrap items-end justify-between gap-x-10 gap-y-4 px-5 pt-4 pb-8 sm:px-10">
         <div>
           <p className="text-2xl font-extrabold">EdinWalk</p>
-          <p className="mt-1 text-lg">
-            One good walk in Edinburgh, picked for the weather and daylight.
-          </p>
+          <p className="mt-1 text-lg">Edinburgh for the indecisive.</p>
         </div>
         <div className="flex flex-wrap gap-x-6">
           {children}

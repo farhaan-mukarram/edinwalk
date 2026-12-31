@@ -44,10 +44,10 @@ export default defineHandler(async ({ req }) => {
     );
     if (!Object.keys(tags).length)
       throw new Error("Overpass returned no opening hours");
-    // Vercel keeps this for a day, then for up to a month hands out the old copy while it fetches a new one
+    // Vercel keeps this for a day, then for up to a week hands out the old copy while it fetches a new one
     return Response.json(tags, {
       headers: {
-        "Cache-Control": "s-maxage=86400, stale-while-revalidate=2592000",
+        "Cache-Control": "s-maxage=86400, stale-while-revalidate=604800",
       },
     });
   } catch (error) {

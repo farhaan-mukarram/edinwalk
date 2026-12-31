@@ -14,7 +14,10 @@ const savedSchema = z.object({ at: z.number(), tags: tagsSchema });
 
 /** Asks our own server, server/api/hours.get.ts, for OpenStreetMap's opening hours by its own ids. */
 const lookUp = async (now: number) => {
-  const res = await fetch("/api/hours", { signal: AbortSignal.timeout(4000) });
+  // A little longer than our server waits for Overpass
+  const res = await fetch("/api/hours", {
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!res.ok) throw new Error(`Opening hours returned ${res.status}`);
   const tags = tagsSchema.parse(await res.json());
   try {

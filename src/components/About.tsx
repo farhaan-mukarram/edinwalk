@@ -4,15 +4,15 @@ import { THEMES, EDINBURGH_LOCATIONS } from "../data/mockData";
 import { Photo } from "./Photo";
 import { WALKING_KMH } from "../utils/walking";
 
-// Matches pickTheme()
+// Matches pickTheme(), in the same words as explainPick()
 const WALKS: Record<Theme, { photo: string; when: string }> = {
   nature: {
     photo: "arthurs-seat",
-    when: "When it's dry, with enough daylight",
+    when: "When rain isn't likely and there's enough daylight",
   },
   sunset: {
     photo: "calton-hill",
-    when: "When it's dry and you'll be out at sunset",
+    when: "When rain isn't likely and you'll be out at sunset",
   },
   "dark-history": {
     photo: "greyfriars-kirkyard",
@@ -20,7 +20,7 @@ const WALKS: Record<Theme, { photo: string; when: string }> = {
   },
   "old-and-new-town": {
     photo: "edinburgh-castle",
-    when: "When it's dry but too dark for the others, or there's no forecast",
+    when: "When rain isn't likely but it's too dark for the others, or there's no forecast",
   },
 };
 
@@ -68,7 +68,7 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({
     </div>
 
     <section className="space-y-4">
-      <h2 className="text-2xl font-extrabold">The four walks</h2>
+      <h2 className="text-2xl font-extrabold">The four themes</h2>
       <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
         {THEMES.map(({ id, label, description }) => (
           <li key={id} className="space-y-1">
@@ -96,7 +96,7 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({
           ],
           [
             "Open when you get there",
-            "Stops are planned around their opening hours, with no wait longer than 20 minutes.",
+            "Stops are planned around their opening times, with no wait longer than 20 minutes.",
           ],
           [
             "An easy pace",
@@ -104,7 +104,7 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({
           ],
           [
             "Back before dark",
-            "Walks leave the hills of Holyrood Park at least 45 minutes before sunset.",
+            "Walks are out of Holyrood Park at least 45 minutes before sunset.",
           ],
         ]}
       />

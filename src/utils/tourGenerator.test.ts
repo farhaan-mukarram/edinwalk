@@ -294,6 +294,8 @@ test("only the weather during the walk counts", async () => {
     available: true,
     summary: "Mostly clear, 5°C",
     wet: false,
+    mayRain: false,
+    storms: false,
   });
 });
 
@@ -420,6 +422,46 @@ test("a place that's closed is left out, and the walk still goes ahead", async (
   });
   expect(tour.theme).toBe("dark-history");
   expect(tour.itinerary.length).toBeGreaterThan(0);
+});
+
+test("never says rain isn't likely under a forecast of rain", async () => {
+  const day = (value: number) => Array<number>(24).fill(value);
+  const reason = async (code: number, chance: number, startTime = "10:00") => {
+    const forecast = {
+      weather_code: day(code),
+      temperature_2m: day(8),
+      precipitation_probability: day(chance),
+    };
+    const date = startTime === "10:00" ? "2027-06-09" : "2027-01-20";
+    const walk = { date, startTime, durationHours: 4 };
+    return (await planWalk(walk, null, forecast, times)).reason;
+  };
+  for (const start of ["10:00", "13:00"]) {
+    expect(await reason(61, 49, start)).toMatch(
+      /^Some rain or snow is possible/,
+    );
+    expect(await reason(3, 49, start)).toMatch(/^Rain isn't likely/);
+    expect(await reason(61, 50, start)).toMatch(/^Wet weather is forecast/);
+    // Storms count from 30%
+    expect(await reason(95, 29, start)).toMatch(
+      /^Some rain or snow is possible/,
+    );
+    expect(await reason(95, 30, start)).toMatch(/^Wet weather is forecast/);
+  }
+});
+
+test("a place that's shut all day doesn't change our pick", async () => {
+  const options = { date: "2027-06-09", startTime: "10:00", durationHours: 3 };
+  const pick = await recommendTour(options, dry);
+  const asked = await recommendTour(
+    { ...options, mustInclude: "scottish-parliament" },
+    dry,
+  );
+  expect(asked.tour.leftOut?.id).toBe("scottish-parliament");
+  expect([asked.tour.itinerary, asked.reason]).toEqual([
+    pick.tour.itinerary,
+    pick.reason,
+  ]);
 });
 
 test("a wet walk goes indoors whenever a short one could", async () => {
