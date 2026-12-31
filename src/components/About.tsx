@@ -104,7 +104,7 @@ export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({
           ],
           [
             "Back before dark",
-            "Walks are out of Holyrood Park at least 45 minutes before sunset.",
+            "Walks leave their last stop in Holyrood Park at least 45 minutes before sunset, or earlier if the way back takes longer.",
           ],
         ]}
       />

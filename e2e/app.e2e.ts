@@ -235,6 +235,43 @@ test("warns about storms only on a walk with hills", async ({ page }) => {
   await expect(warning).toBeHidden();
 });
 
+test("keeps the walk when the map can't load", async ({ page }) => {
+  await page.route("**/components/TourMap.tsx*", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByText("The map couldn't load")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "See the full walk" }),
+  ).toBeVisible();
+});
+
+for (const width of [390, 1280])
+  test(`nothing jumps when the walk arrives, ${width}px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.route("**/api/hours", async (route) => {
+      await new Promise((done) => setTimeout(done, 700)); // long enough to see the skeleton
+      await route.fallback();
+    });
+    await page.goto("?theme=nature&date=2027-07-10&time=10:00&hours=4");
+    await expect(page.getByText("Planning your walk…")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Share this walk" }),
+    ).toBeVisible();
+    const jump = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let total = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries())
+              total += (entry as PerformanceEntry & { value: number }).value;
+          }).observe({ type: "layout-shift", buffered: true });
+          setTimeout(() => done(total), 500);
+        }),
+    );
+    expect(jump).toBeLessThan(0.1); // Google's limit for a good page
+  });
+
 test("keeps the walk when the AI fails", async ({ page }) => {
   await mockTips(page, 502);
   await page.goto(SUMMER);

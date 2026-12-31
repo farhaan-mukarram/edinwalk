@@ -3,6 +3,7 @@ import type { Selection, Tour } from "../types";
 import { formatDuration, formatGettingThere } from "../utils/format";
 import { cn } from "@/lib/utils";
 import { Photo } from "./Photo";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const LINK = "min-h-11 py-2.5 underline underline-offset-4"; // tall enough to tap
 
@@ -130,6 +131,14 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({
                     </a>
                   )}
                 </div>
+                {tipsLoading && (
+                  <div className="mt-3 space-y-1 border-l-4 border-secondary pl-3">
+                    {tour.weather.available && (
+                      <Skeleton className="h-12 sm:h-6" />
+                    )}
+                    <Skeleton className="h-12 sm:h-6" />
+                  </div>
+                )}
                 {(weatherAdvice || crowdAdvice) && (
                   <ul className="mt-3 space-y-1 border-l-4 border-secondary pl-3">
                     {weatherAdvice && <li>{weatherAdvice}</li>}
