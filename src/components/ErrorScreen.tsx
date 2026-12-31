@@ -1,8 +1,8 @@
-import React from "react";
+import { Component, type ReactNode } from "react";
 
 /** Shown instead of a blank page if the app crashes. React only offers this for classes. */
-export class ErrorScreen extends React.Component<{
-  children: React.ReactNode;
+export class ErrorScreen extends Component<{
+  children: ReactNode;
 }> {
   state = { failed: false };
 

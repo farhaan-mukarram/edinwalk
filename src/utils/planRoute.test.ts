@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
+import { EDINBURGH_LOCATIONS, THEMES } from "../data/places";
 import climbs from "../data/climbs.json";
 import paths from "../data/paths.json";
 import walks from "../data/walks.json";

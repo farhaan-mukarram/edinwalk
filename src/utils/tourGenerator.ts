@@ -1,4 +1,4 @@
-import { EDINBURGH_LOCATIONS } from "../data/mockData";
+import { EDINBURGH_LOCATIONS } from "../data/places";
 import type {
   Location,
   Options,
@@ -11,9 +11,13 @@ import { estimateCrowds, weatherDuring } from "./conditions";
 import { daylight } from "./daylight";
 import { hoursUnknown, openOn, type OpeningTimes } from "./openingHours";
 import { explainPick, pickTheme } from "./pickTheme";
-import { planRoute, timeRoute, type RouteInput } from "./planRoute";
+import {
+  planRoute,
+  timeRoute,
+  type Candidate,
+  type RouteInput,
+} from "./planRoute";
 import { toMinutes, toTime } from "./time";
-import { getTips } from "./tips";
 import { metresBetween, walkMin } from "./walking";
 
 // A sunset walk arrives this long before the sun sets, and leaves this long after
@@ -40,6 +44,9 @@ const wayBack = (park: Location) =>
     metresBetween(park.id, b.id) < metresBetween(park.id, a.id) ? b : a,
   );
 
+const walkBackMin = (l: Location) =>
+  l.holyroodPark ? walkMin(l.id, wayBack(l).id) : 0;
+
 /** 1 to 3, from how often people look the place up. */
 const interest = ({ views }: Location) =>
   views > 100_000 ? 3 : views > 20_000 ? 2 : 1;
@@ -52,15 +59,48 @@ const place = (id: string) => EDINBURGH_LOCATIONS.find((l) => l.id === id)!;
 // Longest wait outside a stop before we'd rather leave it out
 const MAX_WAIT = 20;
 
+/** The places this walk could stop at, with what each is worth and when it can be visited */
+const candidatesFor = (
+  preferences: TourPreferences,
+  weather: Weather,
+  times: OpeningTimes,
+): Candidate[] => {
+  const { theme, date, mustInclude } = preferences;
+  const { end: latest } = walkWindow(preferences);
+  return EDINBURGH_LOCATIONS.filter(
+    (l) => l.themes.includes(theme) || l.id === mustInclude,
+  ).map((l) => {
+    if (theme === "sunset" && l.sunsetView)
+      // Nothing can follow it, because the walk ends here
+      return {
+        id: l.id,
+        visitMin: BEFORE_SUNSET + AFTER_SUNSET,
+        value: 2 * COMPULSORY,
+        open: { from: latest - BEFORE_SUNSET - AFTER_SUNSET, to: latest },
+      };
+    return {
+      id: l.id,
+      visitMin: l.visitMin,
+      value:
+        l.id === mustInclude
+          ? COMPULSORY
+          : interest(l) * (weather.wet && l.indoor ? 4 : 1),
+      open: openOn(l, date, times, walkBackMin(l)),
+      cantBeFirst: l.holyroodPark,
+      // The way there needs daylight too
+      setOffFrom: l.holyroodPark ? daylight(date).sunrise : undefined,
+      walkBackMin: walkBackMin(l),
+    };
+  });
+};
+
 export const buildTour = async (
   preferences: TourPreferences,
   weather: Weather,
   times: OpeningTimes,
 ): Promise<Tour> => {
-  const { theme, date, startPoint, mustInclude } = preferences;
+  const { theme, date, startPoint, mustInclude, stops } = preferences;
   const { start: earliest, end: latest } = walkWindow(preferences);
-  const walkBackMin = (l: Location) =>
-    l.holyroodPark ? walkMin(l.id, wayBack(l).id) : 0;
   const input: RouteInput = {
     start: earliest,
     end: latest,
@@ -68,33 +108,8 @@ export const buildTour = async (
     maxWait: MAX_WAIT,
     origin: startPoint,
     walkMin,
-    candidates: EDINBURGH_LOCATIONS.filter(
-      (l) => l.themes.includes(theme) || l.id === mustInclude,
-    ).map((l) => {
-      if (theme === "sunset" && l.sunsetView)
-        // Nothing can follow it, because the walk ends here
-        return {
-          id: l.id,
-          visitMin: BEFORE_SUNSET + AFTER_SUNSET,
-          value: 2 * COMPULSORY,
-          open: { from: latest - BEFORE_SUNSET - AFTER_SUNSET, to: latest },
-        };
-      return {
-        id: l.id,
-        visitMin: l.visitMin,
-        value:
-          l.id === mustInclude
-            ? COMPULSORY
-            : interest(l) * (weather.wet && l.indoor ? 4 : 1),
-        open: openOn(l, date, times, walkBackMin(l)),
-        cantBeFirst: l.holyroodPark,
-        // The way there needs daylight too
-        setOffFrom: l.holyroodPark ? daylight(date).sunrise : undefined,
-        walkBackMin: walkBackMin(l),
-      };
-    }),
+    candidates: candidatesFor(preferences, weather, times),
   };
-  const { stops } = preferences;
   const endsWell = (ids: string[]) =>
     theme !== "sunset" || (ids.length > 0 && !!place(ids.at(-1)!).sunsetView);
   let route =
@@ -237,28 +252,4 @@ export const planWalk = async (
     tour,
     reason: ours && tour.itinerary.length ? explainPick(tour) : undefined,
   };
-};
-
-/** Returns the tour with AI tips, or unchanged if they aren't available. */
-export const addTips = async (tour: Tour): Promise<Tour> => {
-  try {
-    const tips = await getTips(tour);
-    return {
-      ...tour,
-      tipsAvailable: true,
-      itinerary: tour.itinerary.map((item) => {
-        const tip = tips.get(item.location.id);
-        return {
-          ...item,
-          weatherAdvice: tour.weather.available
-            ? (tip?.weatherAdvice ?? undefined)
-            : undefined,
-          crowdAdvice: tip?.crowdAdvice,
-        };
-      }),
-    };
-  } catch (error) {
-    console.error("AI tips failed, returning the route without them:", error);
-    return tour;
-  }
 };

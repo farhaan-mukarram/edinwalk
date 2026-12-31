@@ -1,14 +1,14 @@
-import React from "react";
+import { useState, type FC } from "react";
 import { PHOTOS } from "../data/photos";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 /** `decorative` is for a photo already described elsewhere on the page */
-export const Photo: React.FC<{
+export const Photo: FC<{
   id: string;
   className?: string;
   decorative?: boolean;
 }> = ({ id, className, decorative }) => {
-  const [failed, setFailed] = React.useState<string>(); // the id, so the next place still gets its photo
+  const [failed, setFailed] = useState<string>(); // the id, so the next place still gets its photo
   const alt = decorative ? "" : PHOTOS[id].alt;
   const shape = cn(
     "aspect-3/2 w-full rounded-md bg-muted object-cover",

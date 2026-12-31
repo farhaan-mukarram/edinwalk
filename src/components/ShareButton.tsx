@@ -1,13 +1,13 @@
-import React from "react";
+import { useState, type FC, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
-export const ShareButton: React.FC<{
+export const ShareButton: FC<{
   title: string;
   query: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }> = ({ title, query, children }) => {
-  const [message, setMessage] = React.useState("");
-  const [copyFailed, setCopyFailed] = React.useState(false);
+  const [message, setMessage] = useState("");
+  const [copyFailed, setCopyFailed] = useState(false);
   const url = new URL(query, window.location.href).href;
 
   const share = async () => {

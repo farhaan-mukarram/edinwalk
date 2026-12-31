@@ -1,4 +1,4 @@
-import React from "react";
+import { useEffect, useMemo, useRef, useState, type FC } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -12,33 +12,7 @@ import type { Selection, Tour } from "../types";
 import { spread, type Point } from "../utils/spread";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-
-// Screen readers read a pin's contents, not its title
-const hidden = (name: string) => `<span class="sr-only">, ${name}</span>`;
-
-const createPin = (
-  number: number,
-  name: string,
-  selected: boolean,
-  [right, down]: Point,
-) =>
-  new L.DivIcon({
-    html: number + hidden(name),
-    className: selected ? "map-pin map-pin-selected" : "map-pin",
-    iconSize: [34, 34],
-    iconAnchor: [17 - right, 17 - down],
-    popupAnchor: [right, down - 14],
-  });
-
-const createStartPin = (name: string, alsoAStop: boolean) =>
-  new L.DivIcon({
-    html: `Start${hidden(name)}`,
-    className: "map-pin map-pin-start",
-    iconSize: [58, 28],
-    // Sits above the numbered pin if the walk comes back here later
-    iconAnchor: [29, alsoAStop ? 44 : 14],
-    popupAnchor: [0, alsoAStop ? -41 : -11],
-  });
+import { createPin, createStartPin } from "./mapPins";
 
 // Leaflet opens popups on Enter but not on Space, which would scroll the page instead
 const onKeyPress = (e: L.LeafletKeyboardEvent, choose?: () => void) => {
@@ -59,7 +33,7 @@ const stillMap = () =>
 // Leaflet has settings to stop zooming and fading, but not sliding
 const StopSliding = () => {
   const map = useMap();
-  React.useEffect(() => {
+  useEffect(() => {
     if (stillMap())
       map.panBy = (offset, options) =>
         L.Map.prototype.panBy.call(map, offset, { ...options, animate: false });
@@ -68,13 +42,13 @@ const StopSliding = () => {
 };
 
 // Keeps every stop in view
-const MapBounds: React.FC<{
+const MapBounds: FC<{
   points: Point[];
   onZoom: (zoom: number) => void;
 }> = ({ points, onZoom }) => {
   const map = useMap();
   useMapEvents({ zoomend: () => onZoom(map.getZoom()) });
-  React.useEffect(() => {
+  useEffect(() => {
     if (points.length > 0) {
       map.fitBounds(L.latLngBounds(points), {
         padding: [50, 50],
@@ -96,29 +70,29 @@ interface TourMapProps {
   onSelect?: (id: string) => void;
 }
 
-export const TourMap: React.FC<TourMapProps> = ({
+export const TourMap: FC<TourMapProps> = ({
   stops,
   origin,
   selected,
   onSelect,
 }) => {
-  const markers = React.useRef<Record<string, L.Marker | null>>({});
-  const [paths, setPaths] = React.useState<Paths | null>(null);
-  const [zoom, setZoom] = React.useState(14);
-  const [pathsFailed, setPathsFailed] = React.useState(false);
-  const [tilesFailed, setTilesFailed] = React.useState(false);
-  const [still] = React.useState(stillMap);
-  const [touch] = React.useState(
+  const markers = useRef<Record<string, L.Marker | null>>({});
+  const [paths, setPaths] = useState<Paths | null>(null);
+  const [zoom, setZoom] = useState(14);
+  const [pathsFailed, setPathsFailed] = useState(false);
+  const [tilesFailed, setTilesFailed] = useState(false);
+  const [still] = useState(stillMap);
+  const [touch] = useState(
     () => window.matchMedia("(pointer: coarse)").matches,
   );
-  React.useEffect(() => {
+  useEffect(() => {
     import("../data/paths.json").then(
       (module) => setPaths(module.default as unknown as Paths),
       () => setPathsFailed(true),
     );
   }, []);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const marker = selected?.from === "list" && markers.current[selected.id];
     if (!marker) return;
     // Closing it first makes the map move back if the visitor has dragged it away
@@ -136,7 +110,7 @@ export const TourMap: React.FC<TourMapProps> = ({
   ];
   // Tips replace the stop objects but not the places, so key on the ids to keep the visitor's zoom
   const routeKey = places.map((place) => place.id).join();
-  const points = React.useMemo(
+  const points = useMemo(
     () => places.map((place): Point => [place.lat, place.lng]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [routeKey],

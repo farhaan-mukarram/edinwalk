@@ -1,7 +1,8 @@
-import React from "react";
+import type { FC } from "react";
 import type { Options, Tour } from "../types";
-import { EDINBURGH_LOCATIONS } from "../data/mockData";
+import { EDINBURGH_LOCATIONS } from "../data/places";
 import { formatDuration, formatGettingThere } from "../utils/format";
+import { LeftOut, NothingFits } from "./Notices";
 import { Photo } from "./Photo";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,7 +21,7 @@ interface PlaceSelectProps {
   onChange: (id?: string) => void;
 }
 
-const PlaceSelect: React.FC<PlaceSelectProps> = ({
+const PlaceSelect: FC<PlaceSelectProps> = ({
   id,
   label,
   prompt,
@@ -48,7 +49,7 @@ const PlaceSelect: React.FC<PlaceSelectProps> = ({
   </div>
 );
 
-const Stop: React.FC<{ stop: Tour["itinerary"][number]; number: number }> = ({
+const Stop: FC<{ stop: Tour["itinerary"][number]; number: number }> = ({
   stop,
   number,
 }) => {
@@ -91,11 +92,7 @@ interface StopListProps {
 }
 
 /** The stops, with the choices that only make sense once you can see them. Those stay when no stops fit, as they may be why. */
-export const StopList: React.FC<StopListProps> = ({
-  tour,
-  options,
-  onChange,
-}) => {
+export const StopList: FC<StopListProps> = ({ tour, options, onChange }) => {
   const [first, ...rest] = tour.itinerary;
   return (
     <section aria-labelledby="stops" className="space-y-4">
@@ -153,19 +150,3 @@ export const StopList: React.FC<StopListProps> = ({
     </section>
   );
 };
-
-export const NothingFits = () => (
-  <>
-    Nothing on this walk fits that time. Allow longer, start earlier or
-    somewhere else, or pick another theme.
-  </>
-);
-
-export const LeftOut: React.FC<{ tour: Tour }> = ({ tour }) =>
-  tour.leftOut && (
-    <p className="border-l-4 border-foreground pl-3">
-      {tour.leftOutUnknown
-        ? `We couldn't find opening times for ${tour.leftOut.name}, so it isn't on this walk.`
-        : `We couldn't fit in ${tour.leftOut.name}: it's closed or there isn't enough time. Try a longer walk, or another start time or date.`}
-    </p>
-  );

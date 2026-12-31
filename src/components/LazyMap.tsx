@@ -1,4 +1,4 @@
-import React from "react";
+import { Suspense, lazy } from "react";
 import type { TourMap } from "./TourMap";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -12,7 +12,7 @@ const MapFailed = () => (
 );
 
 // Leaflet is one of the biggest parts of the page, so the walk doesn't wait for it, or fail with it
-const Map = React.lazy<typeof TourMap>(() =>
+const Map = lazy<typeof TourMap>(() =>
   import("./TourMap").then(
     (module) => ({ default: module.TourMap }),
     (error) => {
@@ -23,7 +23,7 @@ const Map = React.lazy<typeof TourMap>(() =>
 );
 
 export const LazyMap: typeof TourMap = (props) => (
-  <React.Suspense fallback={<Skeleton className="h-full rounded-none" />}>
+  <Suspense fallback={<Skeleton className="h-full rounded-none" />}>
     <Map {...props} />
-  </React.Suspense>
+  </Suspense>
 );

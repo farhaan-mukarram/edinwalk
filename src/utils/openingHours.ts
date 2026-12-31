@@ -1,6 +1,6 @@
 import type OpeningHours from "opening_hours";
 import { z } from "zod";
-import { EDINBURGH_LOCATIONS } from "../data/mockData";
+import { EDINBURGH_LOCATIONS } from "../data/places";
 import type { Location } from "../types";
 import { daylight } from "./daylight";
 

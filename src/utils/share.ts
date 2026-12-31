@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
+import { EDINBURGH_LOCATIONS, THEMES } from "../data/places";
 import type { Options, Theme, Tour, TourPreferences } from "../types";
 import { daylight } from "./daylight";
 import {

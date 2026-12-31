@@ -1,6 +1,6 @@
-import React from "react";
+import { useState, type FC } from "react";
 import type { Options, Theme } from "../types";
-import { THEMES } from "../data/mockData";
+import { THEMES } from "../data/places";
 import { nextYear, notPast, today } from "../utils/time";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,12 +21,12 @@ interface WalkOptionsProps {
 const PICKER =
   "h-11 w-full min-w-0 appearance-none rounded-lg border border-input bg-card px-3 [&::-webkit-date-and-time-value]:text-left";
 
-const DateField: React.FC<{
+const DateField: FC<{
   value: string;
   onChange: (date: string) => void;
 }> = ({ value, onChange }) => {
   // A half-typed date can look like a past one, so keep what's typed until the visitor leaves the field
-  const [typed, setTyped] = React.useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <input
       id="date"
@@ -46,14 +46,14 @@ const DateField: React.FC<{
   );
 };
 
-export const WalkOptions: React.FC<WalkOptionsProps> = ({
+export const WalkOptions: FC<WalkOptionsProps> = ({
   options,
   onChange,
   theme,
   onThemeChange,
 }) => {
   // Trying today can push the start later, so remember what they wanted for the next date they try
-  const [wantedStart, setWantedStart] = React.useState(options.startTime);
+  const [wantedStart, setWantedStart] = useState(options.startTime);
   return (
     <section
       aria-labelledby="options"

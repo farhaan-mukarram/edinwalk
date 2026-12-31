@@ -1,5 +1,5 @@
-import React from "react";
-import { THEMES } from "../data/mockData";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { THEMES } from "../data/places";
 import type {
   Options,
   Theme,
@@ -10,7 +10,8 @@ import type {
 import { getForecast } from "./conditions";
 import { getOpeningTimes, type OpeningTimes } from "./openingHours";
 import { stopSolving, warmUp } from "./solver";
-import { addTips, planWalk } from "./tourGenerator";
+import { addTips } from "./tips";
+import { planWalk } from "./tourGenerator";
 
 interface Request {
   options: Options;
@@ -18,7 +19,7 @@ interface Request {
   chosen: Theme | null;
 }
 
-interface Plan extends Awaited<ReturnType<typeof planWalk>> {
+export interface Plan extends Awaited<ReturnType<typeof planWalk>> {
   /** The choices it was planned for */
   request: Request;
   preferences: TourPreferences;
@@ -35,31 +36,29 @@ export const useWalk = (
   chosen: Theme | null,
   started: boolean,
 ) => {
-  const [forecast, setForecast] = React.useState<{
+  const [forecast, setForecast] = useState<{
     date: string;
     hours: Awaited<ReturnType<typeof getForecast>>;
   } | null>(null);
-  const [times, setTimes] = React.useState<OpeningTimes | null>(null);
-  const [plan, setPlan] = React.useState<Plan | null>(null);
-  const [failure, setFailure] = React.useState<{
+  const [times, setTimes] = useState<OpeningTimes | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [failure, setFailure] = useState<{
     request: Request;
     attempt: number;
   } | null>(null);
-  const [attempt, setAttempt] = React.useState(0);
-  const [tips, setTips] = React.useState<{ for: Tour; result: Tour } | null>(
-    null,
-  );
-  const tipsRequested = React.useRef<Tour | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [tips, setTips] = useState<{ for: Tour; result: Tour } | null>(null);
+  const tipsRequested = useRef<Tour | null>(null);
 
   // The same object until a choice really changes, so going Back to the same ones doesn't plan or ask for tips again
   const key = JSON.stringify({ options, chosen });
-  const request = React.useMemo((): Request => JSON.parse(key), [key]);
+  const request = useMemo((): Request => JSON.parse(key), [key]);
   const { date } = request.options;
   const checking = plan?.request !== request;
   // Any new choice tries again
   const failed = failure?.request === request && failure.attempt === attempt;
 
-  React.useEffect(() => {
+  useEffect(() => {
     let stale = false;
     getForecast(date).then((hours) => {
       if (!stale) setForecast({ date, hours });
@@ -68,12 +67,12 @@ export const useWalk = (
       stale = true;
     };
   }, [date]);
-  React.useEffect(() => {
+  useEffect(() => {
     warmUp();
     getOpeningTimes().then(setTimes);
   }, []);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (forecast?.date !== date || !times) return;
     let stale = false;
     planWalk(request.options, request.chosen, forecast.hours, times).then(
@@ -98,7 +97,7 @@ export const useWalk = (
     };
   }, [forecast, times, request, date, attempt]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (
       !started ||
       !plan ||
@@ -124,3 +123,5 @@ export const useWalk = (
     retry: () => setAttempt((n) => n + 1),
   };
 };
+
+export type Walk = ReturnType<typeof useWalk>;

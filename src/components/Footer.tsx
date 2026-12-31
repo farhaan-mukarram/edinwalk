@@ -1,10 +1,8 @@
-import React from "react";
+import type { FC, ReactNode } from "react";
 import { Credits } from "./Credits";
 
 /** Ends the page on the same hills as the walk charts. The links come from the header's list. */
-export const Footer: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => (
+export const Footer: FC<{ children: ReactNode }> = ({ children }) => (
   <footer className="mt-8">
     {/* Castle Rock, Calton Hill, then Salisbury Crags and Arthur's Seat: a drawing, not to scale */}
     <svg

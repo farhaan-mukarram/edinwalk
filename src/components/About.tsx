@@ -1,6 +1,6 @@
-import React from "react";
+import type { FC, Ref } from "react";
 import type { Theme } from "../types";
-import { THEMES, EDINBURGH_LOCATIONS } from "../data/mockData";
+import { THEMES, EDINBURGH_LOCATIONS } from "../data/places";
 import { Photo } from "./Photo";
 import { WALKING_KMH } from "../utils/walking";
 
@@ -32,7 +32,7 @@ const places = (theme: Theme) => {
   return `${all.length} places, including ${new Intl.ListFormat("en-GB").format(all.slice(0, 3).map((l) => l.name))}.`;
 };
 
-const Facts: React.FC<{
+const Facts: FC<{
   title: string;
   facts: [term: string, detail: string][];
 }> = ({ title, facts }) => (
@@ -49,9 +49,7 @@ const Facts: React.FC<{
   </section>
 );
 
-export const About: React.FC<{ title: React.Ref<HTMLHeadingElement> }> = ({
-  title,
-}) => (
+export const About: FC<{ title: Ref<HTMLHeadingElement> }> = ({ title }) => (
   <div className="mx-auto max-w-[77.5rem] space-y-10 px-5 py-7 sm:px-10">
     <div className="space-y-1">
       <h1

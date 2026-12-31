@@ -2,7 +2,7 @@ import { openai } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
 import { defineHandler } from "nitro";
 import { z } from "zod";
-import { EDINBURGH_LOCATIONS, THEMES } from "../../src/data/mockData";
+import { EDINBURGH_LOCATIONS, THEMES } from "../../src/data/places";
 import { estimateCrowds, FORECAST_SUMMARY } from "../../src/utils/conditions";
 import { nextYear, today } from "../../src/utils/time";
 import { tipsSchema } from "../../src/utils/tips";

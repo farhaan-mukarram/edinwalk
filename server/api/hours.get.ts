@@ -1,6 +1,6 @@
 import { defineHandler } from "nitro";
 import { z } from "zod";
-import { EDINBURGH_LOCATIONS } from "../../src/data/mockData";
+import { EDINBURGH_LOCATIONS } from "../../src/data/places";
 
 const overpassSchema = z.object({
   remark: z.undefined().optional(), // it gave up partway, so some places are missing

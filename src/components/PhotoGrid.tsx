@@ -1,10 +1,10 @@
-import React from "react";
+import type { FC } from "react";
 import type { Tour } from "../types";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { Photo } from "./Photo";
 
 /** One big photo and up to four small ones. Phones show two small ones at most. */
-export const PhotoGrid: React.FC<{ tour: Tour; className?: string }> = ({
+export const PhotoGrid: FC<{ tour: Tour; className?: string }> = ({
   tour,
   className,
 }) => {

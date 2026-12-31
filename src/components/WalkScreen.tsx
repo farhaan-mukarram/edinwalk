@@ -1,0 +1,110 @@
+import { useState, type FC, type Ref } from "react";
+import type { Selection, Tour } from "../types";
+import { daylight } from "../utils/daylight";
+import { shareQuery } from "../utils/share";
+import { toTime } from "../utils/time";
+import type { Walk } from "../utils/useWalk";
+import { ItineraryView } from "./ItineraryView";
+import { LazyMap } from "./LazyMap";
+import { LeftOut, PlanFailed } from "./Notices";
+import { ShareButton } from "./ShareButton";
+import { WalkIntro } from "./WalkIntro";
+import { WalkProfile } from "./WalkProfile";
+import { FullWalkSkeleton } from "./WalkSkeleton";
+import { Button } from "@/components/ui/button";
+
+const Facts: FC<{ tour: Tour }> = ({ tour }) => (
+  <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
+    <dt className="text-muted-foreground">Walk</dt>
+    <dd>
+      {tour.itinerary.length} {tour.itinerary.length === 1 ? "stop" : "stops"}{" "}
+      and {tour.totalDistanceKm} km on foot
+    </dd>
+    <dt className="text-muted-foreground">Time</dt>
+    <dd>
+      {tour.start} to about {tour.end}
+      {tour.walkBack && ", including the walk back"}
+    </dd>
+    {tour.theme === "sunset" && (
+      <>
+        <dt className="text-muted-foreground">Sunset</dt>
+        <dd>{toTime(daylight(tour.date).sunset)}</dd>
+      </>
+    )}
+    <dt className="text-muted-foreground">Start</dt>
+    <dd>{(tour.origin ?? tour.itinerary[0].location).name}</dd>
+    <dt className="text-muted-foreground">Weather</dt>
+    <dd>{tour.weather.summary}</dd>
+    <dt className="text-muted-foreground">Crowds</dt>
+    <dd>{tour.crowds} (our estimate)</dd>
+  </dl>
+);
+
+interface WalkScreenProps {
+  walk: Walk;
+  ourPick: boolean;
+  title: Ref<HTMLHeadingElement>;
+  /** Goes back to the form */
+  onChange: () => void;
+  onRetry: () => void;
+}
+
+/** The full walk: every stop with its tips, beside a map */
+export const WalkScreen: FC<WalkScreenProps> = ({
+  walk: { plan, tour, tipsLoading, checking, failed },
+  ourPick,
+  title,
+  onChange,
+  onRetry,
+}) => {
+  const [selected, setSelected] = useState<Selection | null>(null);
+  // While a new walk is planned, the last one isn't shown here
+  const ready = !checking && !!tour?.itinerary.length;
+  return (
+    <main className="grid flex-1 lg:grid-cols-[minmax(26rem,5fr)_7fr]">
+      <div className="h-[45svh] lg:sticky lg:top-16 lg:order-last lg:h-[calc(100svh-4rem)]">
+        <LazyMap
+          stops={ready ? tour.itinerary : []}
+          origin={ready ? tour.origin : undefined}
+          selected={selected}
+          onSelect={(id) => setSelected({ id, from: "map" })}
+        />
+      </div>
+
+      <div className="px-5 py-8 sm:px-10 lg:py-12">
+        {plan && ready ? (
+          <div className="max-w-xl space-y-6">
+            <WalkIntro
+              plan={plan}
+              tour={tour}
+              checking={checking}
+              ourPick={ourPick}
+              title={title}
+            />
+            <LeftOut tour={tour} />
+            <WalkProfile tour={tour} />
+            <ShareButton
+              title={`${plan.theme.label} walk in Edinburgh`}
+              query={shareQuery(plan.preferences, plan.tour)}
+            >
+              <Button variant="outline" className="h-12" onClick={onChange}>
+                Change this walk
+              </Button>
+            </ShareButton>
+            <Facts tour={tour} />
+            <ItineraryView
+              tour={tour}
+              tipsLoading={tipsLoading}
+              selected={selected}
+              onSelect={(id) => setSelected({ id, from: "list" })}
+            />
+          </div>
+        ) : failed ? (
+          <PlanFailed onRetry={onRetry} />
+        ) : (
+          <FullWalkSkeleton />
+        )}
+      </div>
+    </main>
+  );
+};

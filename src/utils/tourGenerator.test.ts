@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import hoursHandler from "../../server/api/hours.get";
 import tipsHandler from "../../server/api/tips.get";
 import type { Tour, TourPreferences, Weather } from "../types";
-import { EDINBURGH_LOCATIONS, THEMES } from "../data/mockData";
+import { EDINBURGH_LOCATIONS, THEMES } from "../data/places";
 import { PHOTOS } from "../data/photos";
 import {
   estimateCrowds,
@@ -23,8 +23,8 @@ import {
 } from "./share";
 import { getOpeningTimes, readTimes } from "./openingHours";
 import { TAGS } from "../test/openingHours";
+import { addTips } from "./tips";
 import {
-  addTips,
   buildTour as build,
   planWalk,
   recommendTour as recommend,

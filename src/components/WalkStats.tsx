@@ -1,11 +1,11 @@
-import React from "react";
+import type { FC } from "react";
 import type { Tour } from "../types";
 import { daylight } from "../utils/daylight";
 import { formatDuration } from "../utils/format";
 import { walkProfile } from "../utils/profile";
 import { toMinutes, toTime } from "../utils/time";
 
-const Stat: React.FC<{ value: string; label: string; className?: string }> = ({
+const Stat: FC<{ value: string; label: string; className?: string }> = ({
   value,
   label,
   className,
@@ -21,7 +21,7 @@ const Stat: React.FC<{ value: string; label: string; className?: string }> = ({
 );
 
 /** The walk in numbers. Phones already have the first ones in a line under the title. */
-export const WalkStats: React.FC<{ tour: Tour }> = ({ tour }) => {
+export const WalkStats: FC<{ tour: Tour }> = ({ tour }) => {
   const { climb } = walkProfile(tour);
   const [sky, ...details] = tour.weather.summary.split(", ");
   return (

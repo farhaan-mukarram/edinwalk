@@ -1,11 +1,11 @@
-import React from "react";
-import { EDINBURGH_LOCATIONS } from "../data/mockData";
+import { useRef } from "react";
+import { EDINBURGH_LOCATIONS } from "../data/places";
 import { PHOTOS } from "../data/photos";
 import { Button } from "@/components/ui/button";
 
 /** The licences need these credits to be easy to reach from every page, so keep the link in the footer. */
 export const Credits = () => {
-  const dialog = React.useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <button

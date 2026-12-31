@@ -1,4 +1,4 @@
-import React from "react";
+import { useLayoutEffect, useRef, useState, type FC } from "react";
 import type { Tour } from "../types";
 import { walkProfile } from "../utils/profile";
 import { toTime } from "../utils/time";
@@ -9,10 +9,10 @@ const PIN = 26;
 const SIDE = 24;
 const HEIGHT = 162;
 
-export const WalkProfile: React.FC<{ tour: Tour }> = ({ tour }) => {
-  const box = React.useRef<HTMLDivElement>(null);
-  const [width, setWidth] = React.useState(0);
-  React.useLayoutEffect(() => {
+export const WalkProfile: FC<{ tour: Tour }> = ({ tour }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
       setWidth(entry.contentRect.width),
     );

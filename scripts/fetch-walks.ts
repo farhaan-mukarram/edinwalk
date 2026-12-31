@@ -4,7 +4,7 @@
 // Uses FOSSGIS's public router: one connection, at most 10 requests a minute.
 // Heights come from Open Topo Data: at most 100 points a request and one request a second.
 import { readFileSync, writeFileSync } from "node:fs";
-import { EDINBURGH_LOCATIONS as places } from "../src/data/mockData.ts";
+import { EDINBURGH_LOCATIONS as places } from "../src/data/places.ts";
 
 type Point = [number, number];
 interface Leg {
