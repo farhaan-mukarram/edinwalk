@@ -1,4 +1,13 @@
 import { useState, type FC, type Ref } from "react";
+import {
+  Clock,
+  CloudSun,
+  Flag,
+  Footprints,
+  Sunset,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import type { Selection, Tour } from "../types";
 import { daylight } from "../utils/daylight";
 import { shareQuery } from "../utils/share";
@@ -13,29 +22,39 @@ import { WalkProfile } from "./WalkProfile";
 import { FullWalkSkeleton } from "./WalkSkeleton";
 import { Button } from "@/components/ui/button";
 
+const Term: FC<{ icon: LucideIcon; children: string }> = ({
+  icon: Icon,
+  children,
+}) => (
+  <dt className="flex gap-2 text-muted-foreground">
+    <Icon aria-hidden="true" className="mt-1 size-4 shrink-0" />
+    {children}
+  </dt>
+);
+
 const Facts: FC<{ tour: Tour }> = ({ tour }) => (
   <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1">
-    <dt className="text-muted-foreground">Walk</dt>
+    <Term icon={Footprints}>Walk</Term>
     <dd>
       {tour.itinerary.length} {tour.itinerary.length === 1 ? "stop" : "stops"}{" "}
       and {tour.totalDistanceKm} km on foot
     </dd>
-    <dt className="text-muted-foreground">Time</dt>
+    <Term icon={Clock}>Time</Term>
     <dd>
       {tour.start} to about {tour.end}
       {tour.walkBack && ", including the walk back"}
     </dd>
     {tour.theme === "sunset" && (
       <>
-        <dt className="text-muted-foreground">Sunset</dt>
+        <Term icon={Sunset}>Sunset</Term>
         <dd>{toTime(daylight(tour.date).sunset)}</dd>
       </>
     )}
-    <dt className="text-muted-foreground">Start</dt>
+    <Term icon={Flag}>Start</Term>
     <dd>{(tour.origin ?? tour.itinerary[0].location).name}</dd>
-    <dt className="text-muted-foreground">Weather</dt>
+    <Term icon={CloudSun}>Weather</Term>
     <dd>{tour.weather.summary}</dd>
-    <dt className="text-muted-foreground">Crowds</dt>
+    <Term icon={Users}>Crowds</Term>
     <dd>{tour.crowds} (our estimate)</dd>
   </dl>
 );

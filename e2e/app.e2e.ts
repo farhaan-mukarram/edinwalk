@@ -189,7 +189,12 @@ test("opens on a finished walk, and asks for AI tips only once it's opened", asy
   expect(calls).toHaveLength(0);
 
   await page.getByRole("button", { name: "See the full walk" }).click();
-  await expect(page.getByText(/^Crowd tip for /)).toHaveCount(stops.length);
+  await expect(page.getByText(/^Crowds: Crowd tip for /)).toHaveCount(
+    stops.length,
+  );
+  await expect(page.getByText("AI tips", { exact: true })).toHaveCount(
+    stops.length,
+  );
   expect(calls).toHaveLength(1);
 });
 
@@ -292,6 +297,7 @@ test("the theme follows the device until the switch is used", async ({
 
 for (const colorScheme of ["light", "dark"] as const)
   test(`text is easy to read in the ${colorScheme} theme`, async ({ page }) => {
+    await mockTips(page);
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await page.goto("?theme=nature&date=2027-07-10&time=10:00&hours=4");
     const faint = () =>
@@ -339,6 +345,7 @@ for (const colorScheme of ["light", "dark"] as const)
       });
     const change = page.getByRole("button", { name: "Change this walk" });
     await expect(change).toBeVisible();
+    await expect(page.getByText(/^Crowds: Crowd tip/).first()).toBeVisible();
     await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
     expect(await faint()).toEqual([]);
     // Leaflet has its own colours for these
@@ -369,6 +376,7 @@ test("keeps the walk when the AI fails", async ({ page }) => {
     page.getByText("AI tips aren't available for this walk."),
   ).toBeVisible();
   await expect(page.getByText("Calton Hill").first()).toBeVisible();
+  await expect(page.getByText("AI tips", { exact: true })).toHaveCount(0);
 });
 
 test("a link to a walk with no stops that fit opens the form", async ({

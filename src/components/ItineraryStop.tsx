@@ -3,7 +3,7 @@ import { cn } from "cn";
 import type { Selection, Tour } from "../types";
 import { formatDuration, formatGettingThere } from "../utils/format";
 import { Photo } from "./Photo";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StopTips } from "./StopTips";
 
 const LINK = "min-h-11 py-2.5 underline underline-offset-4"; // tall enough to tap
 
@@ -20,15 +20,7 @@ interface ItineraryStopProps {
 
 /** One stop on the full walk, with its photo, links and tips */
 export const ItineraryStop: FC<ItineraryStopProps> = ({
-  stop: {
-    location,
-    arrival,
-    visitMin,
-    walkMin,
-    waitMin,
-    weatherAdvice,
-    crowdAdvice,
-  },
+  stop,
   number,
   last,
   tipsLoading,
@@ -36,6 +28,7 @@ export const ItineraryStop: FC<ItineraryStopProps> = ({
   selected,
   onSelect,
 }) => {
+  const { location, arrival, visitMin, walkMin, waitMin } = stop;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (selected?.from !== "map" || selected.id !== location.id) return;
@@ -118,18 +111,7 @@ export const ItineraryStop: FC<ItineraryStopProps> = ({
             </a>
           )}
         </div>
-        {tipsLoading && (
-          <div className="mt-3 space-y-1 border-l-4 border-secondary pl-3">
-            {forecast && <Skeleton className="h-12 sm:h-6" />}
-            <Skeleton className="h-12 sm:h-6" />
-          </div>
-        )}
-        {(weatherAdvice || crowdAdvice) && (
-          <ul className="mt-3 space-y-1 border-l-4 border-secondary pl-3">
-            {weatherAdvice && <li>{weatherAdvice}</li>}
-            {crowdAdvice && <li>{crowdAdvice}</li>}
-          </ul>
-        )}
+        <StopTips stop={stop} loading={tipsLoading} forecast={forecast} />
       </div>
     </li>
   );
