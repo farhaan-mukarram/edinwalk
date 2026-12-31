@@ -2,13 +2,7 @@ import { z } from "zod";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/places";
 import type { Options, Theme, Tour, TourPreferences } from "../types";
 import { daylight } from "./daylight";
-import {
-  defaultStart,
-  hasPassed,
-  today,
-  tomorrowStart,
-  toMinutes,
-} from "./time";
+import { defaultStart, notPast, today, tomorrowStart, toMinutes } from "./time";
 
 const placeId = z.enum(EDINBURGH_LOCATIONS.map((l) => l.id));
 
@@ -104,12 +98,14 @@ export const fromSaved = (state: unknown, now = new Date()): Place | null => {
   const options = { ...saved.options, ...checked };
   const view = saved.view === "walk" ? "walk" : "pick";
   // Someone out on a walk keeps their start time. A walk still being planned can't start in the past.
-  const late =
-    view === "pick" && hasPassed(options.date, options.startTime, now);
+  const startTime =
+    view === "pick"
+      ? notPast(options.date, options.startTime, now)
+      : options.startTime;
   return {
     view,
     about: saved.about === true,
-    options: late ? { ...options, ...defaultStart(now) } : options,
+    options: { ...options, startTime },
     chosen: saved.chosen ? theme : null,
   };
 };

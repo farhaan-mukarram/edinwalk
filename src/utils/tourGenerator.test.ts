@@ -798,6 +798,13 @@ test("a refresh keeps the choices, unless they're broken or out of date", async 
     fromSaved({ ...place, view: "walk", options: earlier }, now)?.options
       .startTime,
   ).toBe("10:00");
+  // Still today, even in the evening
+  const evening = new Date("2027-06-20T17:45:00Z"); // 18:45 in Edinburgh
+  const today = { ...options, date: "2027-06-20", startTime: "18:30" };
+  expect(fromSaved({ ...place, options: today }, evening)?.options).toEqual({
+    ...today,
+    startTime: "19:00",
+  });
 });
 
 test("a broken walk link is told apart from an address with no walk in it", async () => {

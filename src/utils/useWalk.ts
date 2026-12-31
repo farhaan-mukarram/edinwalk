@@ -9,7 +9,7 @@ import type {
 } from "../types";
 import { getForecast } from "./conditions";
 import { getOpeningTimes, type OpeningTimes } from "./openingHours";
-import { stopSolving, warmUp } from "./solver";
+import { stopPlanning } from "./planner";
 import { addTips } from "./tips";
 import { planWalk } from "./tourGenerator";
 
@@ -58,7 +58,10 @@ export const useWalk = (
   // Any new choice tries again
   const failed = failure?.request === request && failure.attempt === attempt;
 
+  const forecastDate = forecast?.date;
   useEffect(() => {
+    // Changing the date and back: a second copy would plan the same walk again
+    if (forecastDate === date) return;
     let stale = false;
     getForecast(date).then((hours) => {
       if (!stale) setForecast({ date, hours });
@@ -66,9 +69,8 @@ export const useWalk = (
     return () => {
       stale = true;
     };
-  }, [date]);
+  }, [date, forecastDate]);
   useEffect(() => {
-    warmUp();
     getOpeningTimes().then(setTimes);
   }, []);
 
@@ -93,7 +95,7 @@ export const useWalk = (
     );
     return () => {
       stale = true;
-      stopSolving();
+      stopPlanning();
     };
   }, [forecast, times, request, date, attempt]);
 

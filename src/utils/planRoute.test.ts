@@ -1,11 +1,10 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { EDINBURGH_LOCATIONS, THEMES } from "../data/places";
 import climbs from "../data/climbs.json";
 import paths from "../data/paths.json";
 import walks from "../data/walks.json";
 import { daylight } from "./daylight";
 import { TAGS } from "../test/openingHours";
-import { chosenBy } from "./highs";
 import { openOn, readTimes } from "./openingHours";
 import {
   planRoute,
@@ -92,7 +91,7 @@ test("matches brute force on 200 random cases", async () => {
       )
         [value, shortest] = [score(ids), length(route)];
     }
-    const planned = await planRoute(input);
+    const planned = planRoute(input);
     expect([seed, score(planned.map((v) => v.id)), length(planned)]).toEqual([
       seed,
       value,
@@ -387,7 +386,7 @@ test("takes the slower way round when the quick one means waiting too long at th
     "c|z": 5,
   };
   const always = { from: 0, to: 1440 };
-  const route = await planRoute({
+  const route = planRoute({
     start: 0,
     end: 150,
     maxWait: 20,
@@ -417,7 +416,7 @@ test("takes the slower way round when the quick one is too early to set off for 
     "c|z": 5,
   };
   const always = { from: 0, to: 1440 };
-  const route = await planRoute({
+  const route = planRoute({
     start: 0,
     end: 150,
     maxWait: 20,
@@ -468,26 +467,4 @@ test("a place is only taken at its word on the festive dates it lists", async ()
       ),
     ]).toEqual([tag, shuts]);
   }
-});
-
-test("when time runs out with no walk found, HiGHS carries on until it has one", () => {
-  const found = {
-    Status: "Optimal",
-    Columns: { visit_0: { Name: "visit_0", Primal: 1 } },
-  };
-  const none = {
-    Status: "Time limit reached",
-    Columns: { visit_0: { Name: "visit_0", Primal: 0 } },
-  };
-  const solving = (...answers: object[]) => {
-    const solve = vi.fn();
-    answers.forEach((a) => solve.mockReturnValueOnce(a));
-    return { solve };
-  };
-  const slow = solving(none, found);
-  expect(chosenBy(slow, "")).toEqual(["visit_0"]);
-  expect(slow.solve.mock.lastCall![1]).not.toHaveProperty("time_limit");
-  const partway = solving({ ...found, Status: "Time limit reached" });
-  expect(chosenBy(partway, "")).toEqual(["visit_0"]);
-  expect(chosenBy(solving({ ...none, Status: "Optimal" }), "")).toEqual([]); // nothing fits
 });

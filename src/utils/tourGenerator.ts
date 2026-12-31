@@ -11,12 +11,8 @@ import { estimateCrowds, weatherDuring } from "./conditions";
 import { daylight } from "./daylight";
 import { hoursUnknown, openOn, type OpeningTimes } from "./openingHours";
 import { explainPick, pickTheme } from "./pickTheme";
-import {
-  planRoute,
-  timeRoute,
-  type Candidate,
-  type RouteInput,
-} from "./planRoute";
+import { planInWorker } from "./planner";
+import { timeRoute, type Candidate, type RouteInput } from "./planRoute";
 import { toMinutes, toTime } from "./time";
 import { metresBetween, walkMin } from "./walking";
 
@@ -51,7 +47,7 @@ const walkBackMin = (l: Location) =>
 const interest = ({ views }: Location) =>
   views > 100_000 ? 3 : views > 20_000 ? 2 : 1;
 
-// Worth more than every other stop together: 15 of them at 12 each is 180. Much bigger numbers slow HiGHS down.
+// Worth more than every other stop together: 15 of them at 12 each is 180.
 const COMPULSORY = 200;
 
 const place = (id: string) => EDINBURGH_LOCATIONS.find((l) => l.id === id)!;
@@ -114,7 +110,7 @@ export const buildTour = async (
     theme !== "sunset" || (ids.length > 0 && !!place(ids.at(-1)!).sunsetView);
   let route =
     (stops && endsWell(stops) && timeRoute(input, stops)) ||
-    (await planRoute(input));
+    (await planInWorker(input));
   if (!endsWell(route.map((v) => v.id))) route = [];
   // A sunset walk sets off just in time. The others start when asked.
   const setOff =

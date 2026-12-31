@@ -89,26 +89,22 @@ test("still gives a walk when the opening hours library doesn't load", async ({
   ).toBeEnabled();
 });
 
-for (const [part, file] of [
-  ["code", /solver\.worker/],
-  ["engine", /highs.*\.wasm/],
-] as const)
-  test(`keeps the form when the planner's ${part} doesn't load, and can try again`, async ({
-    page,
-  }) => {
-    await page.route(file, (route) => route.abort());
-    await page.goto("/");
-    await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
-    await page.getByLabel("Time you have").selectOption("3");
-    await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
-    await page.unroute(file);
-    await page.getByRole("button", { name: "Try again" }).click();
-    await expect(
-      page.getByRole("button", { name: "See the full walk" }),
-    ).toBeEnabled();
-    await expect(page.getByLabel("Time you have")).toHaveValue("3");
-    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  });
+test("keeps the form when the planner doesn't load, and can try again", async ({
+  page,
+}) => {
+  await page.route(/planner\.worker.*worker_file/, (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
+  await page.getByLabel("Time you have").selectOption("3");
+  await expect(page.getByText("We couldn't plan this walk.")).toBeVisible();
+  await page.unroute(/planner\.worker.*worker_file/);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.getByRole("button", { name: "See the full walk" }),
+  ).toBeEnabled();
+  await expect(page.getByLabel("Time you have")).toHaveValue("3");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
 
 test("a refresh stays on About, and goes back to the same walk", async ({
   page,
@@ -176,6 +172,28 @@ test("keeps only the newest walk when choices change quickly", async ({
   ).toBeEnabled();
   await page.getByRole("button", { name: "See the full walk" }).click();
   await expect(page).toHaveURL(/hours=1/);
+});
+
+test("changing the date and back doesn't fetch the same forecast again", async ({
+  page,
+}) => {
+  const dates: (string | null)[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.hostname === "api.open-meteo.com")
+      dates.push(url.searchParams.get("start_date"));
+  });
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "See the full walk" });
+  await expect(open).toBeEnabled();
+  dates.length = 0; // development mode asks twice at first
+  await page.getByLabel("Date").fill("2027-01-20");
+  await page.getByLabel("Date").fill("2027-01-13");
+  await open.click();
+  await expect(
+    page.getByRole("button", { name: "Share this walk" }),
+  ).toBeVisible();
+  expect(dates).toEqual(["2027-01-20"]);
 });
 
 test("opens on a finished walk, and asks for AI tips only once it's opened", async ({

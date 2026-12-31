@@ -1,10 +1,8 @@
-import loadHighs from "highs";
 import { vi } from "vitest";
-import { chosenBy } from "../utils/highs";
+import { planRoute, type RouteInput } from "../utils/planRoute";
 
-// Tests have no Web Worker, so run HiGHS directly
-const highs = loadHighs();
-vi.mock("../utils/solver", () => ({
-  solve: async (model: string) => chosenBy(await highs, model),
-  stopSolving: () => {},
+// Tests have no Web Worker, so plan directly
+vi.mock("../utils/planner", () => ({
+  planInWorker: async (input: RouteInput) => planRoute(input),
+  stopPlanning: () => {},
 }));
