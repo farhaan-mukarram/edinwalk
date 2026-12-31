@@ -112,7 +112,7 @@ export const WalkProfile: FC<{ tour: Tour }> = ({ tour }) => {
                   x={pin.x}
                   y={pin.y + 5}
                   textAnchor="middle"
-                  className="fill-foreground stroke-none text-sm font-extrabold"
+                  className="fill-ink stroke-none text-sm font-extrabold"
                 >
                   {i + 1}
                 </text>

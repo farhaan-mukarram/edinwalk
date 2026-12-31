@@ -172,7 +172,7 @@ export const TourMap: FC<TourMapProps> = ({
           key={routeKey}
           positions={line}
           className="route-line" // react-leaflet applies pathOptions too late for a class
-          pathOptions={{ color: "#25343d", weight: 4 }}
+          pathOptions={{ weight: 4 }} // index.css sets the colour, to suit the theme
         />
       )}
       {origin && (

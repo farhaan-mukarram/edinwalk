@@ -1,4 +1,5 @@
 import type { FC, RefObject } from "react";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 const LINKS = [
   ["pick", "Your walk"],
@@ -33,7 +34,7 @@ interface HeaderProps extends Omit<NavLinksProps, "className"> {
 }
 
 export const Header: FC<HeaderProps> = ({ title, about, onSwitch }) => (
-  <header className="z-10 flex h-16 items-center justify-between bg-foreground px-5 text-background [--ring:#fff] sm:px-10 lg:sticky lg:top-0">
+  <header className="z-10 flex h-16 items-center justify-between bg-ink px-5 text-white [--ring:#fff] sm:px-10 lg:sticky lg:top-0">
     {!about && (
       <a
         href="#walk"
@@ -50,16 +51,17 @@ export const Header: FC<HeaderProps> = ({ title, about, onSwitch }) => (
       <img
         src={`${import.meta.env.BASE_URL}favicon.svg`}
         alt=""
-        className="size-9 max-[359px]:hidden"
+        className="size-9 max-[374px]:hidden"
       />
       EdinWalk
     </span>
-    <nav className="flex gap-1">
+    <nav className="flex gap-0.5 sm:gap-1">
       <NavLinks
         about={about}
         onSwitch={onSwitch}
-        className="rounded-lg px-2 py-2.5 font-semibold hover:bg-background/15 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground min-[360px]:px-3"
+        className="rounded-lg px-1.5 py-2.5 font-semibold hover:bg-white/15 aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground min-[375px]:px-2 sm:px-3"
       />
+      <ThemeSwitch />
     </nav>
   </header>
 );

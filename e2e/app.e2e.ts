@@ -272,6 +272,96 @@ for (const width of [390, 1280])
     expect(jump).toBeLessThan(0.1); // Google's limit for a good page
   });
 
+test("the theme follows the device until the switch is used", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  const root = page.locator("html");
+  const dark = page.getByRole("button", { name: "Dark theme" });
+  await expect(root).toHaveClass("dark");
+  await expect(dark).toHaveAttribute("aria-pressed", "true");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(root).not.toHaveClass("dark");
+  await dark.click();
+  await expect(root).toHaveClass("dark");
+  await page.reload();
+  await expect(root).toHaveClass("dark");
+  await expect(dark).toHaveAttribute("aria-pressed", "true");
+});
+
+for (const colorScheme of ["light", "dark"] as const)
+  test(`text is easy to read in the ${colorScheme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await page.goto("?theme=nature&date=2027-07-10&time=10:00&hours=4");
+    const faint = () =>
+      page.evaluate(() => {
+        const pixel = document
+          .createElement("canvas")
+          .getContext("2d", { willReadFrequently: true })!;
+        /** Paints colours over each other, as the page does, and gives the brightness of the result */
+        const brightness = (colours: string[]) => {
+          pixel.clearRect(0, 0, 1, 1);
+          for (const colour of colours) {
+            pixel.fillStyle = colour;
+            pixel.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = [...pixel.getImageData(0, 0, 1, 1).data].map(
+            (n) => {
+              const c = n / 255;
+              return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            },
+          );
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const texts = Array.from(
+          document.querySelectorAll<HTMLElement>("body *"),
+        ).filter(
+          (el) =>
+            el.checkVisibility() &&
+            !el.closest("svg, script, option, :disabled") &&
+            Array.from(el.childNodes).some(
+              (n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim(),
+            ),
+        );
+        return texts.flatMap((el) => {
+          const behind: string[] = [];
+          for (let at: Element | null = el; at; at = at.parentElement)
+            behind.unshift(getComputedStyle(at).backgroundColor);
+          const back = brightness(behind);
+          const front = brightness([...behind, getComputedStyle(el).color]);
+          const contrast =
+            (Math.max(back, front) + 0.05) / (Math.min(back, front) + 0.05);
+          return contrast < 4.5
+            ? [`${contrast.toFixed(1)}: ${el.textContent}`]
+            : [];
+        });
+      });
+    const change = page.getByRole("button", { name: "Change this walk" });
+    await expect(change).toBeVisible();
+    await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
+    expect(await faint()).toEqual([]);
+    // Leaflet has its own colours for these
+    const zoom = page.getByRole("button", { name: "Zoom in" });
+    await zoom.focus();
+    expect(await faint()).toEqual([]);
+    await zoom.hover();
+    expect(await faint()).toEqual([]);
+    await page.getByRole("button", { name: "Show Calton Hill on map" }).click();
+    const close = page.locator(".leaflet-popup-close-button");
+    await close.hover();
+    expect(await faint()).toEqual([]);
+    await page.emulateMedia({ media: "print" });
+    await expect(page.locator("body")).toHaveCSS("color", "rgb(37, 52, 61)"); // dark text, for white paper
+    await page.emulateMedia({ media: "screen" });
+    await change.click();
+    await expect(
+      page.getByRole("button", { name: "See the full walk" }),
+    ).toBeEnabled();
+    await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
+    expect(await faint()).toEqual([]);
+  });
+
 test("keeps the walk when the AI fails", async ({ page }) => {
   await mockTips(page, 502);
   await page.goto(SUMMER);

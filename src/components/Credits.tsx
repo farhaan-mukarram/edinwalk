@@ -18,7 +18,7 @@ export const Credits = () => {
       <dialog
         ref={dialog}
         aria-labelledby="credits"
-        className="m-auto max-h-[85svh] w-[calc(100%-2.5rem)] max-w-2xl overflow-y-auto rounded-2xl bg-card px-5 pb-5 text-sm text-foreground [--ring:var(--foreground)] backdrop:bg-foreground/60 sm:px-8"
+        className="m-auto max-h-[85svh] w-[calc(100%-2.5rem)] max-w-2xl overflow-y-auto rounded-2xl bg-card px-5 pb-5 text-sm text-foreground [--ring:var(--foreground)] backdrop:bg-ink/60 sm:px-8"
       >
         <div className="sticky top-0 flex items-center justify-between gap-4 bg-card py-4">
           <h2 id="credits" className="text-2xl font-extrabold">

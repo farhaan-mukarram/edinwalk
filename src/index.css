@@ -26,11 +26,34 @@
   --border: #d3dcdc;
   --input: #64767d;
   --ring: #25343d;
+  --ink: #25343d; /* stays dark in both themes, for the header and pins */
   --radius: 0.625rem;
+}
+
+/* The same hill at night. index.html sets color-scheme, which darkens date pickers and scrollbars.
+   Only on screens, as paper is white. */
+@media screen {
+  .dark {
+    --background: #141d22;
+    --foreground: #e6eded;
+    --card: #1c282f;
+    --card-foreground: #e6eded;
+    --popover: #1c282f;
+    --popover-foreground: #e6eded;
+    --muted: #2c3b43;
+    --muted-foreground: #a9bac0;
+    --accent: #2c3b43;
+    --accent-foreground: #e6eded;
+    --destructive: #f0907c;
+    --border: #33434b;
+    --input: #7f939b;
+    --ring: #e6eded;
+  }
 }
 
 @theme inline {
   --font-sans: "Overpass Variable", sans-serif;
+  --color-ink: var(--ink);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -78,8 +101,8 @@
   box-shadow: none;
 }
 
-/* Unlayered, because Leaflet's own CSS is too */
-.leaflet-container {
+/* Unlayered, because Leaflet's own CSS is too. It loads later, with the map, so these need longer selectors to win. */
+:root .leaflet-container {
   height: 100%;
   width: 100%;
   z-index: 0;
@@ -99,28 +122,66 @@
   filter: grayscale(0.75) contrast(0.85) brightness(1.08);
 }
 
+/* OpenStreetMap has no dark tiles, so turn its light ones inside out, keeping parks green and water blue */
+@media screen {
+  .dark .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) grayscale(0.6) contrast(0.8)
+      brightness(0.9);
+  }
+}
+
+.route-line {
+  stroke: var(--foreground);
+}
+
+/* Leaflet makes these white, and its zoom buttons paler still when hovered, focused or at the limit */
+.dark
+  .leaflet-container
+  :is(
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip,
+    .leaflet-bar a,
+    .leaflet-control-attribution,
+    .leaflet-control-attribution a
+  ) {
+  background: var(--card);
+  color: var(--foreground);
+}
+.dark .leaflet-container .leaflet-bar a:is(:hover, :focus) {
+  background: var(--muted);
+}
+.dark .leaflet-container .leaflet-bar a.leaflet-disabled {
+  background: var(--card);
+  color: var(--input);
+}
+:root.dark .leaflet-container a.leaflet-popup-close-button {
+  color: var(--foreground);
+}
+
 /* The second selector outranks Leaflet's display: block */
 .map-pin,
 .leaflet-marker-icon.map-pin {
   display: grid;
   place-items: center;
-  border: 3px solid var(--foreground);
+  border: 3px solid var(--ink);
   border-radius: 50%;
   background: var(--primary);
-  color: var(--foreground);
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 800;
   line-height: 1;
 }
 
 .leaflet-marker-icon.map-pin-start {
+  border-color: var(--foreground);
   border-radius: 1rem;
   background: var(--card);
+  color: var(--foreground);
 }
 
 .map-pin-selected,
 .leaflet-marker-icon.map-pin-selected {
-  background: var(--foreground);
+  background: var(--ink);
   color: var(--primary);
   box-shadow: 0 0 0 4px var(--primary);
 }
