@@ -410,6 +410,37 @@ test("Back returns to the walk after trying a date when nothing fits", async ({
   await expect.poll(() => stopNames(page)).toEqual(stops);
 });
 
+test("Back checks saved choices, as a refresh does", async ({ page }) => {
+  const calls = await mockTips(page);
+  const open = page.getByRole("button", { name: "See the full walk" });
+  const share = page.getByRole("button", { name: "Share this walk" });
+  await page.goto("/");
+  await open.click();
+  await expect(page.getByText(/^Crowds: Crowd tip/).first()).toBeVisible();
+  // Unchanged choices don't need new tips, which cost money
+  await page.goBack();
+  await expect(open).toBeEnabled();
+  await page.goForward();
+  await expect(share).toBeVisible();
+  expect(calls).toHaveLength(1);
+
+  await page.clock.setFixedTime("2027-01-14T10:00:00Z"); // the next day
+  await page.goBack();
+  await expect(page.getByLabel("Date")).toHaveValue("2027-01-14");
+  await expect(open).toBeEnabled();
+
+  // A place that has since been renamed or removed
+  await page.evaluate(() => {
+    const { options, ...place } = history.state;
+    const old = { ...options, mustInclude: "gone" };
+    history.replaceState({ ...place, options: old }, "");
+  });
+  await open.click();
+  await expect(share).toBeVisible();
+  await page.goBack();
+  await expect(open).toBeEnabled();
+});
+
 test.describe("on a touch screen", () => {
   test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
 

@@ -89,7 +89,7 @@ export interface Place {
   chosen: Theme | null;
 }
 
-/** The place to reopen after a refresh. Checked like a link, because an older version may have saved it. */
+/** The place to reopen after a refresh or Back. Checked like a link, because an older version may have saved it. */
 export const fromSaved = (state: unknown, now = new Date()): Place | null => {
   const saved = state as Partial<Place> | null;
   if (!saved?.options) return null;
@@ -99,7 +99,9 @@ export const fromSaved = (state: unknown, now = new Date()): Place | null => {
     now,
   );
   if (!walk) return null;
-  const { theme, ...options } = walk;
+  const { theme, ...checked } = walk;
+  // Keeps the order they were saved in: useWalk() compares choices as text, and would plan the same walk again
+  const options = { ...saved.options, ...checked };
   const view = saved.view === "walk" ? "walk" : "pick";
   // Someone out on a walk keeps their start time. A walk still being planned can't start in the past.
   const late =

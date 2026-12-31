@@ -61,7 +61,10 @@ Do not state opening hours, prices or events, because you have no data on them.`
     });
     // An incomplete answer mustn't be kept
     const missing = stops.filter(
-      (id) => !output.stops.some((tip) => tip.id === id),
+      (id) =>
+        !output.stops.some(
+          (tip) => tip.id === id && (!weather || tip.weatherAdvice),
+        ),
     );
     if (missing.length) throw new Error(`No tips for ${missing}`);
     // Vercel keeps the answer for a day, so visitors with the same walk share one paid request

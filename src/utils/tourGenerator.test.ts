@@ -163,6 +163,19 @@ test("the server only takes a real walk, and lets Vercel reuse the answer", asyn
     null,
   ]);
 
+  // A weather tip is only needed when there's a forecast
+  vi.mocked(generateText).mockResolvedValue({
+    output: {
+      stops: tips.output.stops.map((tip: object) => ({
+        ...tip,
+        weatherAdvice: null,
+      })),
+    },
+  } as unknown as typeof tips);
+  const weather = "Rain, 5°C, 70% chance of rain or snow";
+  expect((await ask({ weather })).status).toBe(502);
+  expect((await ask({})).status).toBe(200);
+
   vi.mocked(generateText).mockRejectedValue(new Error("secret details"));
   const failed = await ask({});
   expect([

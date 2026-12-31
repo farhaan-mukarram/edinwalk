@@ -32,7 +32,7 @@ export const usePlace = () => {
     const goBack = ({ state }: PopStateEvent) => {
       if (!state) return;
       moved.current = true;
-      setPlace(state as Place);
+      setPlace(fromSaved(state) ?? firstPlace().place);
     };
     window.addEventListener("popstate", goBack);
     return () => window.removeEventListener("popstate", goBack);
