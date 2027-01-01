@@ -27,6 +27,7 @@
   --input: #64767d;
   --ring: #25343d;
   --ink: #25343d; /* stays dark in both themes, for the header and pins */
+  --here: #1a6fd4; /* where the visitor is, on the map */
   --radius: 0.625rem;
 }
 
@@ -184,6 +185,19 @@
   background: var(--ink);
   color: var(--primary);
   box-shadow: 0 0 0 4px var(--primary);
+}
+
+.leaflet-marker-icon.my-location {
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--here);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.my-location-area {
+  stroke: var(--here);
+  stroke-width: 1;
+  fill: var(--here);
 }
 
 @keyframes draw-route {

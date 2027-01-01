@@ -102,7 +102,7 @@ interface Walk {
 /**
  * Finds the most valuable route that fits, and the quickest of those that tie, with the Held-Karp algorithm.
  * It grows every walk by one stop at a time. Of the walks that used the same places and ended at the same one,
- * it keeps only the best, as the others can't lead to anything better. See docs/route-planner.md.
+ * it keeps only the best, as the others can't lead to anything better.
  *
  * shortcut: the work can double with each extra place, so time it again before a theme has more than 20.
  */

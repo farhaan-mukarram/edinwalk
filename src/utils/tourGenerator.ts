@@ -228,8 +228,10 @@ export const planWalk = async (
     weatherDuring(forecast, walkWindow({ ...options, theme }));
   if (!chosen) {
     const { tour, reason } = await recommendTour(options, weatherFor(), times);
+    if (tour.theme !== "sunset") return { tour, reason };
     // A sunset walk covers fewer hours than the ones it was picked for
-    return { tour: { ...tour, weather: weatherFor(tour.theme) }, reason };
+    const walk = { ...tour, weather: weatherFor("sunset") };
+    return { tour: walk, reason: reason && explainPick(walk) };
   }
   const tour = await buildTour(
     { ...options, theme: chosen },

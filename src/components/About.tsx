@@ -121,6 +121,10 @@ export const About: FC<{ title: Ref<HTMLHeadingElement> }> = ({ title }) => (
             "Crowds",
             "They're estimated from the season and weekday, not live data.",
           ],
+          [
+            "Your location",
+            "The full walk can show where you are on its map. We never save or receive your location. Between tall buildings it can be out by a street or more.",
+          ],
           ["Wind and paths on the hills", "The planner doesn't check either."],
         ]}
       />

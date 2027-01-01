@@ -13,6 +13,7 @@ import { spread, type Point } from "../utils/spread";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createPin, createStartPin } from "./mapPins";
+import { MyLocation } from "./MyLocation";
 
 // Leaflet opens popups on Enter but not on Space, which would scroll the page instead
 const onKeyPress = (e: L.LeafletKeyboardEvent, choose?: () => void) => {
@@ -218,6 +219,8 @@ export const TourMap: FC<TourMapProps> = ({
           </Popup>
         </Marker>
       ))}
+      {/* Only on the full walk, and once it's there, as the map moves to fit it */}
+      {onSelect && stops.length > 0 && <MyLocation />}
       <MapBounds points={points} onZoom={setZoom} />
     </MapContainer>
   );

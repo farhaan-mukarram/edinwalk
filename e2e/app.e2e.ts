@@ -459,6 +459,93 @@ test("Back checks saved choices, as a refresh does", async ({ page }) => {
   await expect(open).toBeEnabled();
 });
 
+test("shows where the visitor is, only once they ask", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  const royalMile = { latitude: 55.9503, longitude: -3.1883, accuracy: 30 };
+  await page.addInitScript(() => {
+    const { geolocation } = navigator;
+    const watching = new Set<number>();
+    Object.assign(window, { watching });
+    const watch = geolocation.watchPosition.bind(geolocation);
+    const clear = geolocation.clearWatch.bind(geolocation);
+    geolocation.watchPosition = (...args) => {
+      const id = watch(...args);
+      watching.add(id);
+      return id;
+    };
+    geolocation.clearWatch = (id) => {
+      watching.delete(id);
+      clear(id);
+    };
+  });
+  const watching = () =>
+    page.evaluate(
+      () => (window as unknown as { watching: Set<number> }).watching.size,
+    );
+  const sent: string[] = [];
+  page.on("request", (r) => sent.push(r.url() + (r.postData() ?? "")));
+
+  await page.goto(SUMMER);
+  const show = page.getByRole("button", { name: "Show where I am" });
+  const dot = page.locator(".my-location");
+  await expect(show).toBeVisible();
+  expect(await watching()).toBe(0);
+  const leith = { latitude: 55.9786, longitude: -3.1703 };
+  await context.setGeolocation({ ...leith, accuracy: 3000 });
+  await show.click();
+  await expect(page.getByText("We only have a rough idea")).toBeVisible();
+  await expect(dot).toHaveCount(0);
+  // Off the edge of the map, so it makes room
+  await context.setGeolocation(leith);
+  await expect(dot).toBeInViewport();
+
+  // After that the dot moves, but the map doesn't
+  const pin = page.locator(".leaflet-marker-icon.map-pin").first();
+  const places = async () => [await dot.boundingBox(), await pin.boundingBox()];
+  const [dotBefore, pinBefore] = await places();
+  await context.setGeolocation({ latitude: 56.02, longitude: -3.19 });
+  await expect.poll(() => dot.boundingBox()).not.toEqual(dotBefore);
+  expect((await places())[1]).toEqual(pinBefore);
+
+  // An old dot could be in the wrong place
+  await context.setGeolocation(null);
+  await expect(page.getByText("We can't find your location")).toBeVisible();
+  await expect(dot).toHaveCount(0);
+  await context.setGeolocation(royalMile);
+  await expect(dot).toBeInViewport();
+
+  await page.getByRole("button", { name: "Hide my location" }).click();
+  await expect(dot).toHaveCount(0);
+  expect(await watching()).toBe(0);
+  await show.click();
+  await expect(dot).toHaveCount(1);
+
+  await context.setGeolocation({ latitude: 51.5, longitude: -0.12 });
+  await expect(page.getByText("You're too far from Edinburgh")).toBeVisible();
+  await expect(dot).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Change this walk" }).click();
+  await expect(page.locator(".leaflet-container")).toBeVisible();
+  await expect(show).toHaveCount(0);
+  expect(await watching()).toBe(0);
+  expect(sent.filter((r) => /55\.9503|55\.97[89]6|51\.5/.test(r))).toEqual([]);
+});
+
+test("says so when the browser won't share the visitor's location", async ({
+  page,
+}) => {
+  await page.goto(SUMMER);
+  const show = page.getByRole("button", { name: "Show where I am" });
+  await show.click();
+  await expect(
+    page.getByText("Your browser isn't sharing your location."),
+  ).toBeVisible();
+  await expect(show).toBeVisible(); // ready to try again
+});
+
 test.describe("on a touch screen", () => {
   test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
 

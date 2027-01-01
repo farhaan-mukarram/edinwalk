@@ -899,6 +899,16 @@ test("a sunset walk shows the weather for its own hours, whoever picked it", asy
   expect(ours.tour.theme).toBe("sunset"); // the sun sets at 16:18
   expect(ours.tour.weather.summary).toContain("13 to 17°C");
   expect(await planWalk(options, "sunset", forecast, times)).toEqual(ours);
+
+  // Rain that may come after the walk isn't a reason to bring a jacket
+  const later = {
+    ...forecast,
+    weather_code: hours((h) => (h < 18 ? 1 : 61)),
+    precipitation_probability: hours((h) => (h < 18 ? 0 : 40)),
+  };
+  const walk = await planWalk(options, null, later, times);
+  expect(walk.tour.theme).toBe("sunset");
+  expect(walk.reason).toMatch(/^Rain isn't likely/);
 });
 
 test("opening hours nobody can read are left out", async () => {
